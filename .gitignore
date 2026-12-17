@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# never commit workbooks, imports or database dumps
+*.xlsx
+*.xls
+*.csv
+imports/
+backups/
+*.dump
+*.sql.gz

@@ -1,0 +1,16 @@
+import { pageUser } from '@/lib/session';
+import { prisma } from '@/lib/db';
+import { Shell } from '@/components/Shell';
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await pageUser();
+  const [affiliates, blacklist] = await Promise.all([
+    prisma.affiliate.count({ where: { isBlacklisted: false } }),
+    prisma.affiliate.count({ where: { isBlacklisted: true } }),
+  ]);
+  return (
+    <Shell user={{ name: user.name, email: user.email, role: user.role }} counts={{ affiliates, blacklist }}>
+      {children}
+    </Shell>
+  );
+}

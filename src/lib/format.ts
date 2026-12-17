@@ -1,0 +1,77 @@
+export const DASH = '\u2014';
+
+export function compact(n: number | bigint | null | undefined): string {
+  if (n == null) return DASH;
+  const v = Number(n);
+  if (!Number.isFinite(v)) return DASH;
+  if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (Math.abs(v) >= 1e4) return `${(v / 1e3).toFixed(1)}K`;
+  if (Math.abs(v) >= 1e3) return `${(v / 1e3).toFixed(2)}K`;
+  return String(Math.round(v));
+}
+
+export function pct(n: number | null | undefined, digits = 2): string {
+  if (n == null || !Number.isFinite(n)) return DASH;
+  return `${n.toFixed(digits)}%`;
+}
+
+export function date(d: Date | string | null | undefined): string {
+  if (!d) return DASH;
+  const x = new Date(d);
+  if (Number.isNaN(x.getTime())) return DASH;
+  return x.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+}
+
+export function dateTime(d: Date | string | null | undefined): string {
+  if (!d) return DASH;
+  const x = new Date(d);
+  if (Number.isNaN(x.getTime())) return DASH;
+  return x.toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' });
+}
+
+export function ago(d: Date | string | null | undefined, now = new Date()): string {
+  if (!d) return 'never';
+  const s = Math.round((now.getTime() - new Date(d).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  return date(d);
+}
+
+export function initials(name: string | null | undefined, handle: string): string {
+  const src = (name && name.trim()) || handle;
+  const parts = src.replace(/[._]/g, ' ').split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '')).toUpperCase() || '?';
+}
+
+export const STATUS_LABEL: Record<string, string> = {
+  SHORTLISTED: 'Shortlisted',
+  CONTACTED: 'Contacted',
+  PENDING_CONTENT: 'Pending content',
+  CONTENT_POSTED: 'Content posted',
+  DECLINED: 'Declined',
+  DROPPED: 'Dropped',
+};
+
+export const APPROVAL_LABEL: Record<string, string> = {
+  APPROVED: 'Approved',
+  NOT_APPROVED: 'Not approved',
+  PENDING: 'Pending',
+};
+
+export function statusTone(s: string): string {
+  switch (s) {
+    case 'CONTENT_POSTED':
+      return 'good';
+    case 'PENDING_CONTENT':
+      return 'warn';
+    case 'CONTACTED':
+      return 'info';
+    case 'DECLINED':
+    case 'DROPPED':
+      return 'neutral';
+    default:
+      return 'neutral';
+  }
+}

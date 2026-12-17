@@ -1,0 +1,450 @@
+// MajorForm Affiliates database schema.
+// Conventions:
+// - Every record has createdAt/updatedAt.
+// - Imported records keep provenance in ImportRowLink (batch, sheet, row).
+// - Fields a person edited by hand are listed in `manualFields`; imports never overwrite them.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  role         Role        @default(MEMBER)
+  passwordHash String?
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  sessions     Session[]
+  tokens       UserToken[] @relation("tokenUser")
+}
+
+model Session {
+  id         String   @id // sha256 of the cookie token; the raw token is never stored
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+enum TokenKind {
+  INVITE
+  RESET
+}
+
+model UserToken {
+  id          String    @id // sha256 of the token
+  kind        TokenKind
+  userId      String
+  user        User      @relation("tokenUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdById String?
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String // "email:<email>" or "ip:<ip>"
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+enum EnrichmentStatus {
+  PENDING // never looked up
+  OK
+  NEEDS_REFRESH // manual profile or stale
+  FAILED // last lookup failed
+  NOT_FOUND // TikTok says the account does not exist
+}
+
+model Affiliate {
+  id               String           @id @default(cuid())
+  tiktokId         String?          @unique // stable TikTok account ID when known
+  handle           String           @unique // current handle, lowercase, no @
+  displayName      String?
+  avatarUrl        String?
+  bio              String?
+  followers        Int?
+  following        Int?
+  likesTotal       BigInt?
+  videoCount       Int?
+  engagementRate   Float? // percent; null when it cannot be computed
+  engagementSample Int? // number of videos used
+  avgViews         Float?
+  canLivestream    Boolean? // null = unknown; maintained by people
+  canVideo         Boolean?
+  notes            String?
+  manualFields     String[]         @default([])
+  enrichmentStatus EnrichmentStatus @default(PENDING)
+  lastRefreshedAt  DateTime?
+  lastRefreshError String?
+  nextRefreshAt    DateTime?
+  lastActivityAt   DateTime? // latest public post or tracked work
+  source           String           @default("manual") // manual | import | seed
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  // Current blacklist state, derived from BlacklistEvent (kept in sync in one transaction)
+  isBlacklisted   Boolean   @default(false)
+  blacklistReason String?
+  blacklistedAt   DateTime?
+  blacklistedBy   String?
+
+  handles      AffiliateHandle[]
+  snapshots    ProfileSnapshot[]
+  posts        PublicPost[]
+  engagements  Engagement[]
+  videos       TrackedVideo[]
+  recruitments RecruitmentRecord[]
+  blacklist    BlacklistEvent[]
+  contacts     RestrictedContact[]
+  jobs         RefreshJob[]
+
+  @@index([followers])
+  @@index([engagementRate])
+  @@index([isBlacklisted])
+  @@index([lastActivityAt])
+}
+
+// Every handle an affiliate has used, so a handle change never creates a second person.
+model AffiliateHandle {
+  id          String    @id @default(cuid())
+  affiliateId String
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  handle      String    @unique
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+}
+
+model ProfileSnapshot {
+  id               String    @id @default(cuid())
+  affiliateId      String
+  affiliate        Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  capturedAt       DateTime  @default(now())
+  followers        Int?
+  likesTotal       BigInt?
+  videoCount       Int?
+  engagementRate   Float?
+  engagementSample Int?
+  avgViews         Float?
+  source           String    @default("apify")
+
+  @@index([affiliateId, capturedAt])
+}
+
+enum JobKind {
+  PROFILE
+  VIDEO
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+}
+
+model RefreshJob {
+  id          String     @id @default(cuid())
+  kind        JobKind
+  status      JobStatus  @default(QUEUED)
+  trigger     String // manual | schedule | add | import
+  affiliateId String?
+  affiliate   Affiliate? @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  videoIds    String[]   @default([]) // TrackedVideo ids for VIDEO jobs
+  requestedBy String?
+  usedActor   Boolean    @default(false) // counts towards Apify limits
+  error       String?
+  createdAt   DateTime   @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  @@index([status, createdAt])
+  @@index([usedActor, startedAt])
+}
+
+// Recent public posts: discovery material, not client work.
+model PublicPost {
+  id          String    @id @default(cuid())
+  affiliateId String
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  videoId     String
+  url         String
+  caption     String?
+  postedAt    DateTime?
+  coverUrl    String?
+  durationSec Int?
+  views       BigInt?
+  likes       Int?
+  comments    Int?
+  shares      Int?
+  saves       Int?
+  isPinned    Boolean   @default(false)
+  isAd        Boolean   @default(false)
+  fetchedAt   DateTime  @default(now())
+
+  @@unique([affiliateId, videoId])
+  @@index([affiliateId, postedAt])
+}
+
+model Client {
+  id           String              @id @default(cuid())
+  name         String              @unique
+  notes        String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  campaigns    Campaign[]
+  products     Product[]
+  recruitments RecruitmentRecord[]
+}
+
+model Campaign {
+  id          String            @id @default(cuid())
+  clientId    String
+  client      Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name        String
+  startDate   DateTime?
+  endDate     DateTime?
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  engagements Engagement[]
+  videos      TrackedVideo[]
+  products    CampaignProduct[]
+
+  @@unique([clientId, name])
+}
+
+model Product {
+  id          String              @id @default(cuid())
+  clientId    String
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime            @default(now())
+  campaigns   CampaignProduct[]
+  engagements EngagementProduct[]
+
+  @@unique([clientId, name])
+}
+
+model CampaignProduct {
+  campaignId String
+  productId  String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, productId])
+}
+
+enum EngagementStatus {
+  SHORTLISTED
+  CONTACTED
+  PENDING_CONTENT
+  CONTENT_POSTED
+  DECLINED
+  DROPPED
+}
+
+enum Approval {
+  APPROVED
+  NOT_APPROVED
+  PENDING
+}
+
+// One affiliate's work on one campaign.
+model Engagement {
+  id                      String              @id @default(cuid())
+  campaignId              String
+  campaign                Campaign            @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  affiliateId             String
+  affiliate               Affiliate           @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  status                  EngagementStatus    @default(SHORTLISTED)
+  approval                Approval?
+  notes                   String?
+  contactedAt             DateTime?
+  postedAt                DateTime?
+  dueAt                   DateTime?
+  manualFields            String[]            @default([])
+  blacklistOverrideReason String? // filled when someone attaches a blacklisted creator anyway
+  createdById             String?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+  products                EngagementProduct[]
+  videos                  TrackedVideo[]
+
+  @@unique([campaignId, affiliateId])
+  @@index([status])
+}
+
+model EngagementProduct {
+  engagementId String
+  productId    String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([engagementId, productId])
+}
+
+enum VideoState {
+  PENDING // waiting to resolve (short link) or fetch metadata
+  OK
+  UNAVAILABLE // removed, private or embedding blocked
+  INVALID // not a usable TikTok video link
+}
+
+// A video we tracked for a client. Deduplicated by TikTok video ID.
+model TrackedVideo {
+  id            String      @id @default(cuid())
+  dedupeKey     String      @unique // "v:<videoId>" once known, else "u:<normalized url>"
+  videoId       String?     @unique
+  url           String // the link as first given
+  sourceUrls    String[]    @default([]) // every pasted/imported form of this link
+  canonicalUrl  String?
+  state         VideoState  @default(PENDING)
+  error         String?
+  affiliateId   String?
+  affiliate     Affiliate?  @relation(fields: [affiliateId], references: [id], onDelete: SetNull)
+  campaignId    String?
+  campaign      Campaign?   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  engagementId  String?
+  engagement    Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  authorHandle  String?
+  caption       String?
+  coverUrl      String?
+  postedAt      DateTime?
+  views         BigInt?
+  likes         Int?
+  comments      Int?
+  shares        Int?
+  metricsAt     DateTime?
+  lastCheckedAt DateTime?
+  addedById     String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([affiliateId])
+  @@index([campaignId])
+}
+
+// Recruitment form answers and the team's approval decision.
+// "Not approved" here is a recruitment decision, not a blacklist.
+model RecruitmentRecord {
+  id               String    @id @default(cuid())
+  sourceKey        String    @unique // stable identity for idempotent imports
+  affiliateId      String
+  affiliate        Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  clientId         String?
+  client           Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  drive            String // e.g. the form or sheet tab
+  submittedAt      DateTime?
+  approval         Approval?
+  reason           String?
+  contactStatus    String?
+  productInterest  String?
+  livestreamAnswer String?
+  videoAnswer      String?
+  manualFields     String[]  @default([])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+// Personal details from forms. Admin only, never shown in lists or search.
+model RestrictedContact {
+  id          String    @id @default(cuid())
+  sourceKey   String    @unique
+  affiliateId String
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  realName    String?
+  whatsapp    String?
+  address     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+enum BlacklistAction {
+  ADD
+  REMOVE
+}
+
+model BlacklistEvent {
+  id          String          @id @default(cuid())
+  affiliateId String
+  affiliate   Affiliate       @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  action      BlacklistAction
+  reason      String
+  userId      String
+  userName    String
+  createdAt   DateTime        @default(now())
+
+  @@index([affiliateId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
+enum ImportStatus {
+  PREVIEW
+  APPLIED
+  DISCARDED
+}
+
+// One uploaded workbook. The file itself is not stored; only the parsed plan.
+model ImportBatch {
+  id              String          @id @default(cuid())
+  filename        String
+  fileHash        String
+  clientName      String
+  status          ImportStatus    @default(PREVIEW)
+  includePersonal Boolean         @default(false)
+  plan            Json // parsed rows, matches and warnings
+  decisions       Json            @default("{}")
+  summary         Json?
+  createdById     String
+  createdAt       DateTime        @default(now())
+  appliedAt       DateTime?
+  links           ImportRowLink[]
+}
+
+// Provenance: which sheet row produced or touched which record.
+model ImportRowLink {
+  id         String      @id @default(cuid())
+  batchId    String
+  batch      ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  sheet      String
+  row        Int
+  entityType String
+  entityId   String
+  createdAt  DateTime    @default(now())
+
+  @@unique([batchId, sheet, row, entityType, entityId])
+  @@index([entityType, entityId])
+}

@@ -1,0 +1,35 @@
+import type { Metadata } from 'next';
+import { prisma } from '@/lib/db';
+import { pageUser } from '@/lib/session';
+import { config } from '@/lib/config';
+import { PageHeader } from '@/components/Shell';
+import { AddAffiliate } from './AddAffiliate';
+import { VideoLinksForm } from '@/components/VideoLinksForm';
+
+export const metadata: Metadata = { title: 'Add affiliate or videos' };
+
+export default async function AddPage() {
+  await pageUser();
+  const campaigns = await prisma.campaign.findMany({ orderBy: [{ client: { name: 'asc' } }, { name: 'asc' }], select: { id: true, name: true, client: { select: { name: true } } } });
+  return (
+    <>
+      <PageHeader title="Add affiliate or videos" sub="Paste a handle or a link. We check for duplicates before anything is saved." />
+      <div className="page" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', alignItems: 'start' }}>
+        <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <h2 style={{ fontSize: 15 }}>Add an affiliate</h2>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>Accepts @username, username, or a TikTok profile link.</p>
+          </div>
+          <AddAffiliate lookupsOn={!!config.apifyToken} />
+        </section>
+        <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <h2 style={{ fontSize: 15 }}>Track client videos</h2>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>Videos are matched to creators by the handle in the link. Short links are opened to find the video.</p>
+          </div>
+          <VideoLinksForm campaigns={campaigns.map((c) => ({ id: c.id, label: `${c.client.name} · ${c.name}` }))} />
+        </section>
+      </div>
+    </>
+  );
+}
