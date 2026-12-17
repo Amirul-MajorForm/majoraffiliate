@@ -112,10 +112,11 @@ export async function tick() {
   if (running) return;
   running = true;
   try {
+    // Saved copies of client videos go first, a few per tick: there are few of them, and a large
+    // profile backlog would otherwise use up the hourly cap before they ever get a turn.
+    await saveMissingVideoFiles().catch((e) => console.error('[video files]', e));
     await scheduleDue();
     await processQueue();
-    // Saved copies of client videos, a few per tick, after the regular queue.
-    await saveMissingVideoFiles();
   } catch (e) {
     console.error('[scheduler]', e);
   } finally {
