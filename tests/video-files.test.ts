@@ -106,7 +106,21 @@ describe('saved copies of client videos', () => {
     });
     await saveMissingVideoFiles();
     expect(sent.shouldDownloadVideos).toBe(true);
-    expect(sent.postURLs).toEqual(['https://www.tiktok.com/@fx.files/video/111']);
+    expect(sent.postURLs).toEqual(['https://www.tiktok.com/@fx.files111/video/111']);
+  });
+
+  it('adds the creator handle to bare video links, which the actor rejects', async () => {
+    await clientVideo('222', { url: 'https://www.tiktok.com/video/222', canonicalUrl: 'https://www.tiktok.com/video/222' });
+    let sent: Record<string, unknown> = {};
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (String(input).includes('/acts/')) {
+        sent = JSON.parse(String(init?.body));
+        return Response.json([]);
+      }
+      return new Response('x', { status: 500 });
+    });
+    await saveMissingVideoFiles();
+    expect(sent.postURLs).toEqual(['https://www.tiktok.com/@fx.files222/video/222']);
   });
 
   it('never downloads videos that are not tracked for a campaign', async () => {

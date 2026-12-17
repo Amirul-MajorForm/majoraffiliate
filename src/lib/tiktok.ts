@@ -82,6 +82,16 @@ export function canonicalVideoUrl(handle: string | null, videoId: string): strin
   return handle ? `https://www.tiktok.com/@${handle}/video/${videoId}` : `https://www.tiktok.com/video/${videoId}`;
 }
 
+/**
+ * The post link to send to the Apify actor. It rejects links without the creator's handle
+ * (tiktok.com/video/ID), so add the handle we know from the video or its affiliate.
+ */
+export function actorPostUrl(v: { videoId: string | null; canonicalUrl: string | null; authorHandle?: string | null; affiliate?: { handle: string } | null }): string | null {
+  const handle = (v.authorHandle ?? v.affiliate?.handle ?? '').replace(/^@/, '').trim();
+  if (v.videoId && handle) return canonicalVideoUrl(handle, v.videoId);
+  return v.canonicalUrl && v.canonicalUrl.includes('/@') ? v.canonicalUrl : null;
+}
+
 /** Classify one link. Strips tracking parameters. Short links need resolveShortLink on the server. */
 export function parseVideoLink(raw: string): VideoLink {
   const url = raw.trim();

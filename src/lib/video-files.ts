@@ -6,6 +6,7 @@ import { prisma } from './db';
 import { config } from './config';
 import { getStore } from './storage';
 import { checkLimits, LimitError, runActor, type ApifyItem } from './apify';
+import { actorPostUrl } from './tiktok';
 
 export const MAX_FILE_ATTEMPTS = 3;
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
@@ -57,7 +58,16 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
   }
   if (!store) return { saved: 0, failed: 0, skipped: 'no storage' };
   if (!config.apifyToken) return { saved: 0, failed: 0, skipped: 'no token' };
-  const videos = await prisma.trackedVideo.findMany({ where: needsFile, orderBy: { createdAt: 'asc' }, take: max });
+  const found = await prisma.trackedVideo.findMany({ where: needsFile, orderBy: { createdAt: 'asc' }, take: max, include: { affiliate: { select: { handle: true } } } });
+  const videos = found.flatMap((v) => {
+    const postUrl = actorPostUrl(v);
+    return postUrl ? [{ ...v, postUrl }] : [];
+  });
+  const noHandle = found.filter((v) => !actorPostUrl(v));
+  if (noHandle.length) {
+    // Without the creator's handle the actor refuses the link, so these can't be saved.
+    await prisma.trackedVideo.updateMany({ where: { id: { in: noHandle.map((v) => v.id) } }, data: { fileAttempts: MAX_FILE_ATTEMPTS, fileError: "We don't know which creator posted this video, so it can't be downloaded. Link it to an affiliate." } });
+  }
   if (!videos.length) return { saved: 0, failed: 0 };
   try {
     await checkLimits();
@@ -73,7 +83,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
   const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger: 'download', usedActor: true, startedAt: new Date(), videoIds: ids } });
   let items: ApifyItem[];
   try {
-    items = await runActor({ postURLs: videos.map((v) => v.canonicalUrl!), resultsPerPage: 1, shouldDownloadVideos: true }, 300);
+    items = await runActor({ postURLs: videos.map((v) => v.postUrl), resultsPerPage: 1, shouldDownloadVideos: true }, 300);
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await prisma.trackedVideo.updateMany({ where: { id: { in: ids } }, data: { fileAttempts: { increment: 1 }, fileError: error } });

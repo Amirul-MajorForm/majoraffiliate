@@ -1,6 +1,6 @@
 import type { Prisma, TrackedVideo } from '@prisma/client';
 import { prisma } from './db';
-import { normalizedUrlKey, parseVideoLink, splitLinks, type VideoLink } from './tiktok';
+import { canonicalVideoUrl, normalizedUrlKey, parseVideoLink, splitLinks, type VideoLink } from './tiktok';
 import { oembed, resolveShortLink } from './resolve';
 
 export type LinkCheck = {
@@ -186,6 +186,7 @@ export async function enrichVideo(id: string, resolver: Resolver = resolveShortL
         coverUrl: o.data.thumbnail_url ?? v.coverUrl,
         caption: o.data.title ?? v.caption,
         authorHandle: o.data.author_unique_id?.toLowerCase() ?? v.authorHandle,
+        canonicalUrl: o.data.author_unique_id && v.videoId ? canonicalVideoUrl(o.data.author_unique_id.toLowerCase(), v.videoId) : v.canonicalUrl,
         lastCheckedAt: new Date(),
       },
     });

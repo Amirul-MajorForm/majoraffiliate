@@ -5,6 +5,7 @@ import { enrichVideo } from './videos';
 import { checkLimits, LimitError, postsInput, runActor } from './apify';
 import { HttpError } from './api';
 import { saveMissingVideoFiles } from './video-files';
+import { actorPostUrl } from './tiktok';
 
 export async function enqueueProfileRefresh(affiliateId: string, trigger: 'manual' | 'schedule' | 'add' | 'import', userId?: string) {
   const open = await prisma.refreshJob.findFirst({ where: { affiliateId, kind: 'PROFILE', status: { in: ['QUEUED', 'RUNNING'] }, usedActor: false } });
@@ -52,8 +53,9 @@ export async function processQueue(max = config.refreshBatchSize) {
 /** Views and likes for tracked videos come from the actor (oEmbed has no counts). One run per batch. */
 export async function refreshVideoMetrics(ids: string[]) {
   if (!config.apifyToken || !ids.length) return;
-  const videos = await prisma.trackedVideo.findMany({ where: { id: { in: ids }, state: 'OK', canonicalUrl: { not: null } } });
-  if (!videos.length) return;
+  const found = await prisma.trackedVideo.findMany({ where: { id: { in: ids }, state: 'OK', canonicalUrl: { not: null } }, include: { affiliate: { select: { handle: true } } } });
+  const urls = found.map(actorPostUrl).filter((u): u is string => !!u);
+  if (!urls.length) return;
   try {
     await checkLimits();
   } catch (e) {
@@ -62,7 +64,7 @@ export async function refreshVideoMetrics(ids: string[]) {
   }
   const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger: 'metrics', usedActor: true, startedAt: new Date(), videoIds: ids } });
   try {
-    const items = await runActor(postsInput(videos.map((v) => v.canonicalUrl!)));
+    const items = await runActor(postsInput(urls));
     for (const it of items) {
       if (!it.id) continue;
       await prisma.trackedVideo.updateMany({
