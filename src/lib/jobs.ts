@@ -4,6 +4,7 @@ import { refreshAffiliate } from './affiliates';
 import { enrichVideo } from './videos';
 import { checkLimits, LimitError, postsInput, runActor } from './apify';
 import { HttpError } from './api';
+import { saveMissingVideoFiles } from './video-files';
 
 export async function enqueueProfileRefresh(affiliateId: string, trigger: 'manual' | 'schedule' | 'add' | 'import', userId?: string) {
   const open = await prisma.refreshJob.findFirst({ where: { affiliateId, kind: 'PROFILE', status: { in: ['QUEUED', 'RUNNING'] }, usedActor: false } });
@@ -85,7 +86,17 @@ export async function refreshVideoMetrics(ids: string[]) {
 
 /** Queue profiles whose refresh is due. Blacklisted creators are not refreshed automatically. */
 export async function scheduleDue(now = new Date()) {
-  if (config.refreshIntervalDays <= 0 || !config.apifyToken) return 0;
+  if (!config.apifyToken) return 0;
+  const pending = await prisma.trackedVideo.findMany({ where: { state: 'PENDING' }, take: 20, select: { id: true } });
+  const queuedVideo = await prisma.refreshJob.findFirst({ where: { kind: 'VIDEO', status: 'QUEUED' } });
+  if (pending.length && !queuedVideo) await enqueueVideoCheck(pending.map((p) => p.id), 'schedule');
+  // Queue nothing while a cap is reached: those profiles stay due and go first once it clears.
+  try {
+    await checkLimits();
+  } catch (e) {
+    if (e instanceof LimitError) return 0;
+    throw e;
+  }
   const due = await prisma.affiliate.findMany({
     where: { isBlacklisted: false, nextRefreshAt: { lte: now }, enrichmentStatus: { not: 'NOT_FOUND' } },
     orderBy: { nextRefreshAt: 'asc' },
@@ -93,9 +104,6 @@ export async function scheduleDue(now = new Date()) {
     select: { id: true },
   });
   for (const a of due) await enqueueProfileRefresh(a.id, 'schedule');
-  const pending = await prisma.trackedVideo.findMany({ where: { state: 'PENDING' }, take: 20, select: { id: true } });
-  const queuedVideo = await prisma.refreshJob.findFirst({ where: { kind: 'VIDEO', status: 'QUEUED' } });
-  if (pending.length && !queuedVideo) await enqueueVideoCheck(pending.map((p) => p.id), 'schedule');
   return due.length;
 }
 
@@ -106,6 +114,8 @@ export async function tick() {
   try {
     await scheduleDue();
     await processQueue();
+    // Saved copies of client videos, a few per tick, after the regular queue.
+    await saveMissingVideoFiles();
   } catch (e) {
     console.error('[scheduler]', e);
   } finally {

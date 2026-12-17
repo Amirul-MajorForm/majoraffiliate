@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
 import { ApprovalPill } from '@/components/Pill';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
+import { fileStatus } from '@/lib/video-file-status';
 import { compact, date, pct, STATUS_LABEL, DASH } from '@/lib/format';
 import { EngagementRowActions } from '../../affiliates/[id]/ProfileClient';
 import { CampaignTools } from './CampaignTools';
@@ -48,6 +49,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: v.coverUrl, caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
       views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
       context: v.affiliate ? `@${v.affiliate.handle}` : v.authorHandle ? `@${v.authorHandle} (not in directory)` : null, authorHandle: v.affiliate?.handle ?? v.authorHandle, tracked: true,
+      file: fileStatus(v),
     }));
   const link = (patch: Record<string, string>) => {
     const p = new URLSearchParams({ ...(status ? { status } : {}), ...(product ? { product } : {}), ...patch });

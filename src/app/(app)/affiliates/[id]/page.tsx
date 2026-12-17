@@ -10,6 +10,7 @@ import { Caps } from '@/components/Caps';
 import { Icon } from '@/components/Icon';
 import { ApprovalPill, DataPill, StatusPill } from '@/components/Pill';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
+import { fileStatus } from '@/lib/video-file-status';
 import { ago, compact, date, dateTime, pct, DASH } from '@/lib/format';
 import { profileUrl } from '@/lib/tiktok';
 import { ProfileActions, BlacklistBox, EditProfile, AddWork, ContactsPanel, EngagementRowActions } from './ProfileClient';
@@ -58,6 +59,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: v.coverUrl, caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
     views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
     context: v.campaign ? `${v.campaign.client.name} · ${v.campaign.name}` : 'No campaign', authorHandle: v.authorHandle ?? a.handle, tracked: true,
+    file: fileStatus(v),
   }));
   const feed: VideoItem[] = a.posts.map((p) => ({
     id: p.id, videoId: p.videoId, url: p.url, canonicalUrl: p.url, coverUrl: p.coverUrl, caption: p.caption, postedAt: p.postedAt?.toISOString() ?? null,

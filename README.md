@@ -48,6 +48,8 @@ Also run `npm run lint` (type check) and `npm run build` before shipping.
 | `REFRESH_INTERVAL_DAYS` | no (14) | How often each profile refreshes automatically. `0` turns scheduled refreshes off. |
 | `REFRESH_BATCH_SIZE` | no (5) | Jobs processed per minute. |
 | `MANUAL_REFRESH_COOLDOWN_MINUTES` | no (30) | Wait time between manual refreshes of the same profile. |
+| `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for saved videos | An S3-compatible bucket (Railway Buckets, Cloudflare R2, AWS S3) for saved copies of client videos. Without them, videos play through TikTok's player only. |
+| `S3_FORCE_PATH_STYLE` | no (false) | Set `true` if the bucket needs path-style addresses (uploads fail with a bucket-not-found or DNS error). |
 | `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details stay hidden. |
 | `CRON_SECRET` | no | At least 16 characters. Turns on `POST /api/cron/refresh` (header `x-cron-secret`) for an external scheduler. |
 | `ENABLE_SCHEDULER` | no (true) | The app checks its job queue every minute. Set `false` if you use the cron endpoint instead. |
@@ -60,6 +62,18 @@ Never commit `.env`, workbooks or database dumps. `.gitignore` already blocks th
 - Adding an affiliate previews the account first. If the lookup fails, you can still save the profile by hand. It is marked "Needs refresh".
 - Duplicates are matched by TikTok account ID first, then by handle, including past handles. A creator who changes handle stays one person.
 - Video covers and captions come from TikTok's free oEmbed endpoint. A video that becomes private or removed keeps its record and is marked unavailable.
+- **Lookup caps never push a profile back.** When the hourly or monthly cap is reached, waiting profiles stay at the front of the queue and go first once it clears. A failed lookup retries after 6 hours; an account TikTok cannot find waits 2 days.
+- **Refresh all that need it.** The Affiliates page shows a button with the number of profiles still missing data. It puts them all at the front of the queue. They are then looked up at the hourly cap, so 250 profiles at 40 an hour take about 7 hours.
+
+### Saved copies of client videos
+
+TikTok's embedded player will not play videos with TikTok Shop links on a computer. So once a bucket is set up, the app saves a copy of every **video tracked for a campaign** and plays that instead. Public feed posts are never downloaded.
+
+- The scheduler saves up to 3 missing videos a minute: one actor run with video download on, then a straight copy into the bucket. Each run counts against the lookup caps.
+- Files over 300 MB, or anything that is not a video, are refused. A video that fails 3 times is left alone and plays through TikTok's player.
+- The bucket stays private. The player gets a signed link that expires after 15 minutes.
+- Removing a tracked video deletes its saved copy too.
+- Only save videos you have the rights to use. TikTok's terms do not allow re-hosting other people's videos without permission.
 
 **Engagement rate** is labeled "Avg. engagement / followers (last 12 videos)". It is the mean of (likes + comments + shares) over the latest 12 unpinned videos, divided by followers, times 100. When followers or videos are missing it shows an em dash instead of a number.
 
@@ -78,6 +92,7 @@ Admins go to **Workbook import**, choose the client, and upload the `.xlsx`. The
 1. In Railway, create a project, then **New → Database → PostgreSQL**.
 2. **New → GitHub Repo** and pick this repository. Railway reads `railway.json`, installs with `npm ci`, builds with `npm run build`, and starts with `npm start`. Start runs `prisma migrate deploy` first, so the schema is always current.
 3. On the app service, set the variables: `DATABASE_URL` (use Railway's reference to the Postgres service), `APP_URL` (the Railway or custom domain), `APIFY_TOKEN`, and any limits you want to change.
+   For saved client videos, add a bucket (**New → Bucket**) and set `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` on the app service as references to the bucket's own variables.
 4. Keep the app at **one replica**. The built-in scheduler runs inside the app. With more replicas, set `ENABLE_SCHEDULER=false` and call the cron endpoint from a Railway cron service instead.
 5. Login is off by default, so the app is ready to use once it deploys. If you set `REQUIRE_LOGIN=true`, open the service shell and create the first admin:
    ```bash

@@ -2,7 +2,8 @@
 // Input/output checked against the actor's published schema (build 0.0.676, Dec 2026):
 //   input: profiles[], resultsPerPage, profileSorting, profileScrapeSections, excludePinnedPosts, postURLs[]
 //   output items: id, text, createTimeISO, webVideoUrl, isPinned, isAd, diggCount, commentCount, shareCount,
-//                 playCount, collectCount, videoMeta{duration, coverUrl}, authorMeta{id, name, nickName, avatar, fans, ...}
+//                 playCount, collectCount, videoMeta{duration, coverUrl}, authorMeta{id, name, nickName, avatar, fans, ...},
+//                 mediaUrls[] (with shouldDownloadVideos: Apify key-value store links that do not expire with the run)
 import { prisma } from './db';
 import { config } from './config';
 
@@ -22,6 +23,7 @@ export type ApifyItem = {
   playCount?: number;
   collectCount?: number;
   videoMeta?: { duration?: number; coverUrl?: string; originalCoverUrl?: string };
+  mediaUrls?: string[]; // only when shouldDownloadVideos is on: links to the saved files in Apify storage
   authorMeta?: {
     id?: string;
     name?: string;

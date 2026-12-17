@@ -10,6 +10,9 @@ import { Caps } from '@/components/Caps';
 import { DataPill, StatusPill } from '@/components/Pill';
 import { FilterBar } from './FilterBar';
 import { ScrollKeeper } from './ScrollKeeper';
+import { RefreshNeeded } from './RefreshNeeded';
+import { NEEDS_LOOKUP } from '@/lib/affiliates';
+import { config } from '@/lib/config';
 import { ago, compact, pct, DASH } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Affiliates' };
@@ -21,7 +24,7 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const f = parseFilters(sp);
   const where = affiliateWhere(f);
-  const [rows, total, clients, campaigns, products] = await Promise.all([
+  const [rows, total, clients, campaigns, products, needRefresh] = await Promise.all([
     prisma.affiliate.findMany({
       where,
       orderBy: affiliateOrder(f),
@@ -37,6 +40,7 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
     prisma.client.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     prisma.campaign.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, clientId: true } }),
     prisma.product.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, clientId: true } }),
+    prisma.affiliate.count({ where: { isBlacklisted: false, enrichmentStatus: { in: [...NEEDS_LOOKUP] } } }),
   ]);
   const q = (patch: Partial<Filters>) => {
     const s = filtersToQuery({ ...f, ...patch });
@@ -64,6 +68,7 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
           <Link href={q({ view: 'gallery' })} scroll={false} aria-pressed={f.view === 'gallery'}><Icon name="grid" size={14} />Gallery</Link>
           <Link href={q({ view: 'list' })} scroll={false} aria-pressed={f.view === 'list'}><Icon name="list" size={14} />List</Link>
         </div>
+        <RefreshNeeded count={needRefresh} lookupsOn={!!config.apifyToken} />
         <Link href="/add" className="btn pri"><Icon name="plus" size={14} />Add affiliate</Link>
       </PageHeader>
       <ScrollKeeper />

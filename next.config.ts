@@ -7,6 +7,8 @@ const csp = [
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: https:",
   "frame-src https://www.tiktok.com",
+  // Saved client videos play from a short-lived signed link to the bucket.
+  "media-src 'self' https:",
   "connect-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

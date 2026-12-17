@@ -232,16 +232,34 @@ export async function applyProfile(affiliateId: string, data: ProfileData): Prom
 }
 
 export async function markLookupFailed(affiliateId: string, reason: LookupResult & { ok: false }) {
-  const status = reason.reason === 'not_found' ? 'NOT_FOUND' : 'NEEDS_REFRESH';
-  const retryDays = reason.reason === 'limit' ? 1 : 2;
+  // Hitting a lookup cap, or having no token, is not the creator's fault: leave them due so they
+  // are picked up as soon as lookups can run again, instead of pushing them back.
+  if (reason.reason === 'limit' || reason.reason === 'disabled') return;
+  const notFound = reason.reason === 'not_found';
   await prisma.affiliate.update({
     where: { id: affiliateId },
     data: {
-      enrichmentStatus: status,
+      enrichmentStatus: notFound ? 'NOT_FOUND' : 'NEEDS_REFRESH',
       lastRefreshError: reason.error,
-      nextRefreshAt: config.refreshIntervalDays > 0 ? new Date(Date.now() + retryDays * 864e5) : null,
+      // A passing TikTok or Apify problem is retried the same day; an unknown account waits two days.
+      nextRefreshAt: config.refreshIntervalDays > 0 ? new Date(Date.now() + (notFound ? 2 * 864e5 : 6 * 3600e3)) : null,
     },
   });
+}
+
+/** Statuses that mean "this profile still needs a lookup". */
+export const NEEDS_LOOKUP = ['PENDING', 'NEEDS_REFRESH', 'FAILED'] as const;
+
+/**
+ * Put every profile that still needs a lookup at the front of the queue. The scheduler then works
+ * through them within the hourly and monthly caps. Blacklisted and not-found accounts are left alone.
+ */
+export async function queueAllNeedingRefresh(now = new Date()) {
+  const r = await prisma.affiliate.updateMany({
+    where: { isBlacklisted: false, enrichmentStatus: { in: [...NEEDS_LOOKUP] } },
+    data: { nextRefreshAt: now },
+  });
+  return r.count;
 }
 
 /** Refresh one affiliate now (used by manual refresh and the scheduler). */

@@ -338,6 +338,12 @@ model TrackedVideo {
   shares        Int?
   metricsAt     DateTime?
   lastCheckedAt DateTime?
+  // Saved copy in our own bucket (tracked client videos only). Null until downloaded.
+  fileKey       String?
+  fileBytes     Int?
+  fileStoredAt  DateTime?
+  fileError     String?
+  fileAttempts  Int         @default(0)
   addedById     String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt

@@ -25,11 +25,12 @@ export type VideoItem = {
   context?: string | null; // e.g. "Client · Campaign"
   authorHandle?: string | null;
   tracked?: boolean; // TrackedVideo (can re-check / remove)
+  file?: 'saved' | 'saving' | 'failed' | null; // saved copy in our bucket (client videos only)
 };
 
 /**
- * Covers only. Nothing plays until someone clicks, then the official TikTok embed player opens.
- * If the player cannot load, "Open on TikTok" is always there.
+ * Covers only. Nothing plays until someone clicks. Client videos with a saved copy play from our
+ * own bucket; everything else opens TikTok's official embed player. "Open on TikTok" is always there.
  */
 export function VideoGrid({ items, empty, canManage = false }: { items: VideoItem[]; empty: string; canManage?: boolean }) {
   const [open, setOpen] = useState<VideoItem | null>(null);
@@ -99,7 +100,17 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
     <Dialog title={v.authorHandle ? `@${v.authorHandle}` : 'Video'} onClose={onClose} width={760}>
       <div className="row wrap" style={{ alignItems: 'flex-start', gap: 16 }}>
         <div className="player" style={{ borderRadius: 10, overflow: 'hidden' }}>
-          {canEmbed ? (
+          {v.file === 'saved' ? (
+            <video
+              src={`/api/videos/${v.id}/file`}
+              poster={v.coverUrl ?? undefined}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              style={{ width: '100%', height: '100%', background: '#000', display: 'block' }}
+            />
+          ) : canEmbed ? (
             <iframe
               src={`https://www.tiktok.com/player/v1/${v.videoId}?autoplay=0&rel=0&description=1&music_info=0`}
               title="TikTok video player"
@@ -132,8 +143,13 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
             {canManage && v.tracked ? <button className="btn danger" onClick={remove} disabled={!!busy}>Remove</button> : null}
           </div>
           <p className="help" style={{ margin: 0 }}>
-            Videos with TikTok Shop product links won&apos;t play here on a computer. That&apos;s a TikTok limit, so use Open on TikTok for those.
-            Plays in TikTok&apos;s own player. Nothing is downloaded or stored.
+            {v.file === 'saved'
+              ? 'Playing the copy saved in our own storage.'
+              : v.file === 'saving'
+                ? "A copy is being saved so it can play here. Until then this uses TikTok's player, which won't play videos with TikTok Shop links on a computer."
+                : v.file === 'failed'
+                  ? "We couldn't save a copy of this video. TikTok's player won't play videos with TikTok Shop links on a computer, so use Open on TikTok for those."
+                  : "Plays in TikTok's own player. Videos with TikTok Shop links won't play here on a computer, so use Open on TikTok for those."}
           </p>
         </div>
       </div>
