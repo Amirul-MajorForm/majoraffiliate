@@ -69,7 +69,7 @@ Admins go to **Workbook import**, choose the client, and upload the `.xlsx`. The
 - Both tab shapes are read: recruitment forms, and campaign sheets whose header starts in column B.
 - Handles are cleaned (spaces, `@`, capitals). Cells holding several video links are split. A handle-less `@/video/ID` link gets its handle from the row.
 - Every row shows warnings and notes before anything is saved. Look-alike campaign names are flagged and can be merged. Rows the importer cannot place wait for a decision.
-- **Personal details** (names, WhatsApp numbers, addresses) are left out unless the admin ticks the box. When included, they go to admin-only fields, never appear in lists or search, every view is logged, and they are stripped from the stored preview once applied.
+- **Personal details** (names, WhatsApp numbers, addresses) are imported by default. The admin can untick the box to leave them out. When included, they go to admin-only fields, never appear in lists or search, every view is logged, and they are stripped from the stored preview once applied.
 - Importing again is safe. Existing records are matched, statuses only move forward, and fields someone edited by hand are kept. Each record keeps the sheet and row it came from.
 
 ## Deploy: GitHub to Railway
