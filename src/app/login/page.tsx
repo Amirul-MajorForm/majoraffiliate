@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { SESSION_COOKIE, userFromToken } from '@/lib/auth';
+import { openAccess, SESSION_COOKIE, userFromToken } from '@/lib/auth';
 import { LoginForm } from './LoginForm';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const user = await userFromToken((await cookies()).get(SESSION_COOKIE)?.value);
   const next = sp.next && sp.next.startsWith('/') && !sp.next.startsWith('//') ? sp.next : '/affiliates';
-  if (user) redirect(next);
+  if (user || openAccess()) redirect(next);
   return (
     <main className="auth-wrap">
       <div className="card auth-card">

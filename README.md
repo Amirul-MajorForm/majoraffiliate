@@ -8,7 +8,7 @@ An internal app for finding, reviewing, tracking and reusing TikTok affiliates a
 - **Video tracking.** Paste full or short links, one per line or several at once. Videos play in TikTok's own player. Nothing is downloaded.
 - **Global blacklist** with reasons and full history. "Not approved" on a recruitment form is a separate decision and never blacklists anyone.
 - **Workbook import** with a row-by-row preview and admin approval. Safe to run again.
-- **Team logins.** Everyone has their own account. Roles are admin and member.
+- **Login is optional.** It is off by default, so anyone with the link can use the app. Set `REQUIRE_LOGIN=true` to give everyone their own account, with admin and member roles.
 
 ## Run it locally
 
@@ -23,7 +23,7 @@ npm run user:invite -- you@company.com "Your Name" admin
 npm run dev
 ```
 
-The invite command prints a one-time link. Open it, choose a password, then sign in at http://localhost:3000.
+With login off (the default), just open http://localhost:3000. With `REQUIRE_LOGIN=true`, the invite command prints a one-time link: open it, choose a password, then sign in.
 
 ### Tests
 
@@ -48,6 +48,7 @@ Also run `npm run lint` (type check) and `npm run build` before shipping.
 | `REFRESH_INTERVAL_DAYS` | no (7) | How often each profile refreshes automatically. `0` turns scheduled refreshes off. |
 | `REFRESH_BATCH_SIZE` | no (5) | Jobs processed per minute. |
 | `MANUAL_REFRESH_COOLDOWN_MINUTES` | no (30) | Wait time between manual refreshes of the same profile. |
+| `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details stay hidden. |
 | `CRON_SECRET` | no | At least 16 characters. Turns on `POST /api/cron/refresh` (header `x-cron-secret`) for an external scheduler. |
 | `ENABLE_SCHEDULER` | no (true) | The app checks its job queue every minute. Set `false` if you use the cron endpoint instead. |
 
@@ -78,7 +79,7 @@ Admins go to **Workbook import**, choose the client, and upload the `.xlsx`. The
 2. **New → GitHub Repo** and pick this repository. Railway reads `railway.json`, builds with `npm run build`, and starts with `npm start`. Start runs `prisma migrate deploy` first, so the schema is always current.
 3. On the app service, set the variables: `DATABASE_URL` (use Railway's reference to the Postgres service), `APP_URL` (the Railway or custom domain), `APIFY_TOKEN`, and any limits you want to change.
 4. Keep the app at **one replica**. The built-in scheduler runs inside the app. With more replicas, set `ENABLE_SCHEDULER=false` and call the cron endpoint from a Railway cron service instead.
-5. After the first deploy, open the service shell and create the first admin:
+5. Login is off by default, so the app is ready to use once it deploys. If you set `REQUIRE_LOGIN=true`, open the service shell and create the first admin:
    ```bash
    npm run user:invite -- you@company.com "Your Name" admin
    ```
@@ -88,6 +89,10 @@ Admins go to **Workbook import**, choose the client, and upload the `.xlsx`. The
 Backups and restores: see [docs/backup-restore.md](docs/backup-restore.md).
 
 ## Security notes
+
+**Login is currently off.** Anyone who has the URL can view and edit everything except personal details, which stay hidden until `REQUIRE_LOGIN=true` is set and an admin signs in. Keep the URL private. Search engines are told not to index the app. To turn login on later: set `REQUIRE_LOGIN=true`, redeploy, then run `npm run user:invite` for the first admin.
+
+When login is on:
 
 - Passwords are hashed with scrypt. Sessions are random tokens stored only as SHA-256 hashes, sent in an HttpOnly, SameSite=Lax cookie (Secure in production), and expire after 14 days.
 - Login is throttled: 5 failures per email or 20 per IP address in 15 minutes.

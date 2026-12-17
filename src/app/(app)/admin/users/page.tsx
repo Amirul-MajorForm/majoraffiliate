@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/db';
 import { pageUser } from '@/lib/session';
+import { OPEN_USER } from '@/lib/auth';
 import { PageHeader } from '@/components/Shell';
 import { Users } from './Users';
 
@@ -13,6 +14,7 @@ export default async function UsersPage() {
     <>
       <PageHeader title="Team & access" sub="Invite people with their own login. There is no shared password." />
       <div className="page">
+        {me.id === OPEN_USER.id ? <div className="notice warn">Login is off, so anyone with the link can use the app. Accounts here only matter once REQUIRE_LOGIN=true is set on the server.</div> : null}
         <Users
           meId={me.id}
           users={users.map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, hasPassword: !!u.passwordHash, lastSeen: u.sessions[0]?.lastSeenAt.toISOString() ?? null }))}

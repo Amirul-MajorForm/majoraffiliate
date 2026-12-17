@@ -43,16 +43,19 @@ export function ProfileActions({ id, handle, jobActive }: { id: string; handle: 
   );
 }
 
-export function BlacklistBox({ id, handle, isBlacklisted }: { id: string; handle: string; isBlacklisted: boolean }) {
+export function BlacklistBox({ id, handle, isBlacklisted, askName = false }: { id: string; handle: string; isBlacklisted: boolean; askName?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [by, setBy] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => { try { setBy(localStorage.getItem('mf-name') ?? ''); } catch {} }, []);
   async function submit() {
     setBusy(true); setErr('');
     try {
-      await api(`/api/affiliates/${id}/blacklist`, { body: { action: isBlacklisted ? 'REMOVE' : 'ADD', reason } });
+      if (askName) try { localStorage.setItem('mf-name', by.trim()); } catch {}
+      await api(`/api/affiliates/${id}/blacklist`, { body: { action: isBlacklisted ? 'REMOVE' : 'ADD', reason, by: askName ? by.trim() : undefined } });
       setOpen(false); setReason('');
       router.refresh();
     } catch (e) { setErr((e as Error).message); }
@@ -67,10 +70,11 @@ export function BlacklistBox({ id, handle, isBlacklisted }: { id: string; handle
         <Dialog title={isBlacklisted ? `Remove @${handle} from the blacklist?` : `Blacklist @${handle}?`} onClose={() => setOpen(false)}>
           <p className="small" style={{ margin: 0 }}>{isBlacklisted ? 'They will show in the directory again. The history stays.' : 'They will be hidden from the directory for all clients. Your name and the date are recorded with the reason.'}</p>
           <label className="field"><span className="lbl">Reason</span><textarea className="textarea" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={isBlacklisted ? 'Why is this being lifted?' : 'What happened? Be specific so others understand later.'} /></label>
+          {askName ? <label className="field"><span className="lbl">Your name</span><input className="input" value={by} onChange={(e) => setBy(e.target.value)} placeholder="Recorded with the decision" /></label> : null}
           {err ? <div className="notice error" role="alert">{err}</div> : null}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
-            <button className={`btn ${isBlacklisted ? 'pri' : 'danger-fill'}`} onClick={submit} disabled={busy || reason.trim().length < 3}>{busy ? 'Saving…' : isBlacklisted ? 'Remove from blacklist' : 'Blacklist'}</button>
+            <button className={`btn ${isBlacklisted ? 'pri' : 'danger-fill'}`} onClick={submit} disabled={busy || reason.trim().length < 3 || (askName && !by.trim())}>{busy ? 'Saving…' : isBlacklisted ? 'Remove from blacklist' : 'Blacklist'}</button>
           </div>
         </Dialog>
       ) : null}
@@ -210,7 +214,7 @@ export function EngagementRowActions({ id, status }: { id: string; status: strin
 
 type Contact = { id: string; realName: string | null; whatsapp: string | null; address: string | null; createdAt: string };
 
-export function ContactsPanel({ id, count }: { id: string; count: number }) {
+export function ContactsPanel({ id, count, locked = false }: { id: string; count: number; locked?: boolean }) {
   const router = useRouter();
   const [rows, setRows] = useState<Contact[] | null>(null);
   const [err, setErr] = useState('');
@@ -224,9 +228,10 @@ export function ContactsPanel({ id, count }: { id: string; count: number }) {
   return (
     <section className="card pad edge-warn" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div className="row"><Icon name="lock" size={14} /><h3 style={{ fontSize: 14 }}>Personal details</h3><span className="pill t-warn">Admins only</span></div>
-      <p className="small muted" style={{ margin: 0 }}>{count ? `${count} record${count === 1 ? '' : 's'} from recruitment forms. Every view is logged.` : 'None stored. Imports leave these out unless an admin opts in.'}</p>
+      <p className="small muted" style={{ margin: 0 }}>{count ? `${count} record${count === 1 ? '' : 's'} from recruitment forms.${locked ? '' : ' Every view is logged.'}` : 'None stored for this creator.'}</p>
+      {locked && count ? <div className="notice warn">Hidden while the app is open to anyone. Turn login back on (REQUIRE_LOGIN=true) and sign in as an admin to see them.</div> : null}
       {err ? <div className="notice error">{err}</div> : null}
-      {count && !rows ? <div><button className="btn" onClick={show}>Show details</button></div> : null}
+      {count && !rows && !locked ? <div><button className="btn" onClick={show}>Show details</button></div> : null}
       {rows?.map((c) => (
         <div key={c.id} className="tile small" style={{ display: 'grid', gap: 3 }}>
           <div><span className="lbl">Name </span>{c.realName || '\u2014'}</div>
@@ -234,7 +239,7 @@ export function ContactsPanel({ id, count }: { id: string; count: number }) {
           <div><span className="lbl">Address </span>{c.address || '\u2014'}</div>
         </div>
       ))}
-      {count ? <div><button className="btn danger sm" onClick={del}>Delete personal details</button></div> : null}
+      {count && !locked ? <div><button className="btn danger sm" onClick={del}>Delete personal details</button></div> : null}
     </section>
   );
 }

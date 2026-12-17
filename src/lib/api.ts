@@ -1,5 +1,5 @@
 import type { Role } from '@prisma/client';
-import { SESSION_COOKIE, userFromToken, type SessionUser } from './auth';
+import { OPEN_USER, openAccess, SESSION_COOKIE, userFromToken, type SessionUser } from './auth';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public extra?: Record<string, unknown>) {
@@ -37,9 +37,14 @@ export function checkOrigin(req: Request) {
 }
 
 /** Every API route calls this first. Throws 401/403. */
-export async function requireUser(req: Request, role: Role = 'MEMBER'): Promise<SessionUser> {
+export async function requireUser(req: Request, role: Role = 'MEMBER', opts: { signedIn?: boolean } = {}): Promise<SessionUser> {
   checkOrigin(req);
-  const user = await userFromToken(readCookie(req, SESSION_COOKIE));
+  const real = await userFromToken(readCookie(req, SESSION_COOKIE));
+  if (!real && openAccess()) {
+    if (opts.signedIn) throw new HttpError(403, 'Personal details are hidden while the app is open to anyone. Turn login back on to see them.');
+    return OPEN_USER;
+  }
+  const user = real;
   if (!user) throw new HttpError(401, 'Sign in to continue.');
   if (role === 'ADMIN' && user.role !== 'ADMIN') throw new HttpError(403, 'Only admins can do this.');
   return user;

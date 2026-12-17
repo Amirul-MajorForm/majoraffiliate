@@ -145,3 +145,11 @@ export function hasRole(user: SessionUser | null, role: Role): boolean {
   if (!user) return false;
   return role === 'MEMBER' ? true : user.role === 'ADMIN';
 }
+
+// ---- Open access ----
+// Login is off unless REQUIRE_LOGIN=true. While it is off, every visitor acts as an admin named
+// "Team", except for personal details (names, WhatsApp numbers, addresses), which stay hidden.
+export function openAccess(): boolean {
+  return process.env.REQUIRE_LOGIN !== 'true';
+}
+export const OPEN_USER: SessionUser = { id: 'open-access', email: '', name: 'Team', role: 'ADMIN' };

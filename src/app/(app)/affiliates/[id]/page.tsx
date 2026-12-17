@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { pageUser } from '@/lib/session';
+import { OPEN_USER } from '@/lib/auth';
 import { PageHeader } from '@/components/Shell';
 import { Avatar } from '@/components/Avatar';
 import { Caps } from '@/components/Caps';
@@ -205,7 +206,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
             <EditProfile id={a.id} displayName={a.displayName} canLivestream={a.canLivestream} canVideo={a.canVideo} notes={a.notes} manualFields={a.manualFields} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <BlacklistBox id={a.id} handle={a.handle} isBlacklisted={a.isBlacklisted} />
+              <BlacklistBox id={a.id} handle={a.handle} isBlacklisted={a.isBlacklisted} askName={user.id === OPEN_USER.id} />
               <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <h3 style={{ fontSize: 14 }}>Blacklist history</h3>
                 {a.blacklist.length ? (
@@ -226,7 +227,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                     <tbody>{a.snapshots.map((s) => <tr key={s.id}><td>{date(s.capturedAt)}</td><td className="num">{compact(s.followers)}</td><td className="num">{pct(s.engagementRate)}</td></tr>)}</tbody></table>
                 ) : <div className="muted small">No refreshes yet.</div>}
               </section>
-              {user.role === 'ADMIN' ? <ContactsPanel id={a.id} count={a._count.contacts} /> : null}
+              {user.role === 'ADMIN' ? <ContactsPanel id={a.id} count={a._count.contacts} locked={user.id === OPEN_USER.id} /> : null}
             </div>
           </div>
         ) : null}

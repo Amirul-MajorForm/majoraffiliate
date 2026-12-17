@@ -1,6 +1,7 @@
 import { pageUser } from '@/lib/session';
 import { prisma } from '@/lib/db';
 import { Shell } from '@/components/Shell';
+import { OPEN_USER } from '@/lib/auth';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await pageUser();
@@ -9,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     prisma.affiliate.count({ where: { isBlacklisted: true } }),
   ]);
   return (
-    <Shell user={{ name: user.name, email: user.email, role: user.role }} counts={{ affiliates, blacklist }}>
+    <Shell user={{ name: user.name, email: user.email, role: user.role }} counts={{ affiliates, blacklist }} open={user.id === OPEN_USER.id}>
       {children}
     </Shell>
   );

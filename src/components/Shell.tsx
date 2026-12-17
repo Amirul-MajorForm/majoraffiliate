@@ -6,7 +6,7 @@ import { Icon, type IconName } from './Icon';
 
 type Nav = { href: string; label: string; icon: IconName; count?: number };
 
-export function Shell({ user, counts, children }: { user: { name: string; email: string; role: string }; counts: { affiliates: number; blacklist: number }; children: React.ReactNode }) {
+export function Shell({ user, counts, open: openAccess = false, children }: { user: { name: string; email: string; role: string }; counts: { affiliates: number; blacklist: number }; open?: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -62,12 +62,12 @@ export function Shell({ user, counts, children }: { user: { name: string; email:
         {user.role === 'ADMIN' ? (<><div className="sb-label">Admin</div>{admin.map(item)}</>) : null}
         <div className="sb-foot">
           <button className="sb-item" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} />{dark ? 'Light theme' : 'Dark theme'}</button>
-          <button className="sb-item" onClick={logout}><Icon name="logout" />Sign out</button>
+          {openAccess ? null : <button className="sb-item" onClick={logout}><Icon name="logout" />Sign out</button>}
           <div className="sb-user">
             <span className="av" style={{ width: 28, height: 28, fontSize: 11 }}>{user.name.slice(0, 2).toUpperCase()}</span>
             <div style={{ minWidth: 0 }}>
               <div className="ellipsis">{user.name}</div>
-              <small>{user.role === 'ADMIN' ? 'Admin' : 'Member'}</small>
+              <small>{openAccess ? 'Login is off' : user.role === 'ADMIN' ? 'Admin' : 'Member'}</small>
             </div>
           </div>
         </div>
