@@ -12,6 +12,12 @@ export const MAX_FILE_ATTEMPTS = 3;
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const BATCH = 3;
 
+class ShopVideoError extends Error {
+  constructor() {
+    super('TikTok does not release the file for videos with TikTok Shop links, so it cannot be saved.');
+  }
+}
+
 let announced = false;
 function log(msg: string) {
   console.log(`[video files] ${msg}`);
@@ -99,6 +105,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
     const url = it?.mediaUrls?.find((m) => typeof m === 'string' && m.startsWith('https://'));
     try {
       if (!it) throw new Error('TikTok did not return this video. It may be private or removed.');
+      if (!url && it.hasTikTokShopProduct) throw new ShopVideoError();
       if (!url) throw new Error('No video file came back for this post.');
       const res = await fetchMedia(url);
       const key = fileKeyFor(v.videoId!);
@@ -135,7 +142,9 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
       failed++;
       const error = e instanceof Error ? e.message : String(e);
       log(`could not save video ${v.videoId}: ${error}`);
-      await prisma.trackedVideo.update({ where: { id: v.id }, data: { fileAttempts: { increment: 1 }, fileError: error } });
+      // Retrying a Shop video never helps, so give up at once and save the runs.
+      const attempts = e instanceof ShopVideoError ? { set: MAX_FILE_ATTEMPTS } : { increment: 1 };
+      await prisma.trackedVideo.update({ where: { id: v.id }, data: { fileAttempts: attempts, fileError: error } });
     }
   }
   await prisma.refreshJob.update({ where: { id: job.id }, data: { status: failed && !saved ? 'FAILED' : 'DONE', error: failed ? `${failed} of ${videos.length} not saved` : null, finishedAt: new Date() } });

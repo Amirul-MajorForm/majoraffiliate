@@ -123,6 +123,15 @@ describe('saved copies of client videos', () => {
     expect(sent.postURLs).toEqual(['https://www.tiktok.com/@fx.files222/video/222']);
   });
 
+  it('gives up on TikTok Shop videos after one try', async () => {
+    const v = await clientVideo();
+    stubFetch({ items: [{ id: '111', mediaUrls: [], hasTikTokShopProduct: true }] });
+    expect(await saveMissingVideoFiles()).toEqual({ saved: 0, failed: 1 });
+    const after = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } });
+    expect(after.fileAttempts).toBe(MAX_FILE_ATTEMPTS);
+    expect(after.fileError).toMatch(/TikTok Shop/);
+  });
+
   it('never downloads videos that are not tracked for a campaign', async () => {
     const v = await clientVideo();
     await prisma.trackedVideo.update({ where: { id: v.id }, data: { campaignId: null } });

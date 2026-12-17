@@ -23,6 +23,7 @@ export type ApifyItem = {
   playCount?: number;
   collectCount?: number;
   videoMeta?: { duration?: number; coverUrl?: string; originalCoverUrl?: string };
+  hasTikTokShopProduct?: boolean; // Shop videos: the actor cannot download these
   mediaUrls?: string[]; // only when shouldDownloadVideos is on: links to the saved files in Apify storage
   authorMeta?: {
     id?: string;
