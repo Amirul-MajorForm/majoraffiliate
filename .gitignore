@@ -14,7 +14,7 @@ next-env.d.ts
 *.xlsx
 *.xls
 *.csv
-imports/
-backups/
+/imports/
+/backups/
 *.dump
 *.sql.gz

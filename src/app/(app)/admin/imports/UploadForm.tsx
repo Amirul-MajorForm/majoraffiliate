@@ -1,0 +1,47 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { api } from '@/components/client-fetch';
+import { Icon } from '@/components/Icon';
+
+export function UploadForm({ clients }: { clients: string[] }) {
+  const router = useRouter();
+  const [client, setClient] = useState(clients[0] ?? '');
+  const [personal, setPersonal] = useState(true);
+  const [file, setFile] = useState<File | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    setErr(''); setBusy(true);
+    const fd = new FormData();
+    fd.set('file', file);
+    fd.set('clientName', client.trim());
+    fd.set('includePersonal', String(personal));
+    try {
+      const r = await api<{ id: string; sameFileAppliedAt: string | null }>('/api/imports', { form: fd });
+      router.push(`/admin/imports/${r.id}${r.sameFileAppliedAt ? '?again=1' : ''}`);
+    } catch (ex) { setErr((ex as Error).message); setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <label className="field">
+        <span className="lbl">Client</span>
+        <input className="input" list="client-list" value={client} onChange={(e) => setClient(e.target.value)} placeholder="Type a client name" required />
+        <datalist id="client-list">{clients.map((c) => <option key={c} value={c} />)}</datalist>
+        <span className="help">Recruitment tabs are linked to this client. A new name creates the client.</span>
+      </label>
+      <label className="field">
+        <span className="lbl">Workbook (.xlsx)</span>
+        <input className="input" style={{ paddingTop: 5 }} type="file" accept=".xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+      </label>
+      <label className="row small" style={{ alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={personal} onChange={(e) => setPersonal(e.target.checked)} style={{ marginTop: 2 }} />
+        <span>Import names, WhatsApp numbers and delivery addresses. <span className="muted">They go to admin-only fields, never show in lists or search, and stay hidden while login is off. Untick to leave them out.</span></span>
+      </label>
+      {err ? <div className="notice error" role="alert">{err}</div> : null}
+      <div><button className="btn pri" disabled={busy || !file || !client.trim()}><Icon name="upload" size={14} />{busy ? 'Reading workbook…' : 'Upload and preview'}</button></div>
+    </form>
+  );
+}
