@@ -131,7 +131,10 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
             {canManage && v.tracked ? <button className="btn" onClick={recheck} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Check again'}</button> : null}
             {canManage && v.tracked ? <button className="btn danger" onClick={remove} disabled={!!busy}>Remove</button> : null}
           </div>
-          <p className="help" style={{ margin: 0 }}>Plays in TikTok&apos;s own player. Nothing is downloaded or stored.</p>
+          <p className="help" style={{ margin: 0 }}>
+            Videos with TikTok Shop product links won&apos;t play here on a computer. That&apos;s a TikTok limit, so use Open on TikTok for those.
+            Plays in TikTok&apos;s own player. Nothing is downloaded or stored.
+          </p>
         </div>
       </div>
     </Dialog>
