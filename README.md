@@ -76,7 +76,7 @@ Admins go to **Workbook import**, choose the client, and upload the `.xlsx`. The
 ## Deploy: GitHub to Railway
 
 1. In Railway, create a project, then **New → Database → PostgreSQL**.
-2. **New → GitHub Repo** and pick this repository. Railway reads `railway.json`, builds with `npm run build`, and starts with `npm start`. Start runs `prisma migrate deploy` first, so the schema is always current.
+2. **New → GitHub Repo** and pick this repository. Railway reads `railway.json`, installs with `npm ci`, builds with `npm run build`, and starts with `npm start`. Start runs `prisma migrate deploy` first, so the schema is always current.
 3. On the app service, set the variables: `DATABASE_URL` (use Railway's reference to the Postgres service), `APP_URL` (the Railway or custom domain), `APIFY_TOKEN`, and any limits you want to change.
 4. Keep the app at **one replica**. The built-in scheduler runs inside the app. With more replicas, set `ENABLE_SCHEDULER=false` and call the cron endpoint from a Railway cron service instead.
 5. Login is off by default, so the app is ready to use once it deploys. If you set `REQUIRE_LOGIN=true`, open the service shell and create the first admin:
