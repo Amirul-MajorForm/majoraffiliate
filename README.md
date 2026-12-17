@@ -43,9 +43,9 @@ Also run `npm run lint` (type check) and `npm run build` before shipping.
 | `APP_URL` | yes in production | Public address, used in invite and reset links. |
 | `APIFY_TOKEN` | for TikTok data | Server-side only. Without it the app still works, but profiles are kept by hand and marked "Needs refresh". |
 | `APIFY_RESULTS_PER_PROFILE` | no (15) | Recent posts fetched per profile. |
-| `APIFY_MAX_RUNS_PER_HOUR` | no (20) | Cap on actor runs per hour. |
-| `APIFY_MONTHLY_RUN_CAP` | no (300) | Cap on actor runs per calendar month. When it is reached, lookups stop until next month. |
-| `REFRESH_INTERVAL_DAYS` | no (7) | How often each profile refreshes automatically. `0` turns scheduled refreshes off. |
+| `APIFY_MAX_RUNS_PER_HOUR` | no (40) | Cap on actor runs per hour. |
+| `APIFY_MONTHLY_RUN_CAP` | no (800) | Cap on actor runs per calendar month. When it is reached, lookups stop until next month. |
+| `REFRESH_INTERVAL_DAYS` | no (14) | How often each profile refreshes automatically. `0` turns scheduled refreshes off. |
 | `REFRESH_BATCH_SIZE` | no (5) | Jobs processed per minute. |
 | `MANUAL_REFRESH_COOLDOWN_MINUTES` | no (30) | Wait time between manual refreshes of the same profile. |
 | `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details stay hidden. |

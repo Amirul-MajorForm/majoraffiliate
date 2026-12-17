@@ -11,13 +11,13 @@ export const config = {
     return Math.min(int('APIFY_RESULTS_PER_PROFILE', 15), 50);
   },
   get maxRunsPerHour() {
-    return int('APIFY_MAX_RUNS_PER_HOUR', 20);
+    return int('APIFY_MAX_RUNS_PER_HOUR', 40);
   },
   get monthlyRunCap() {
-    return int('APIFY_MONTHLY_RUN_CAP', 300);
+    return int('APIFY_MONTHLY_RUN_CAP', 800);
   },
   get refreshIntervalDays() {
-    return int('REFRESH_INTERVAL_DAYS', 7);
+    return int('REFRESH_INTERVAL_DAYS', 14);
   },
   get refreshBatchSize() {
     return Math.max(1, int('REFRESH_BATCH_SIZE', 5));
