@@ -26,6 +26,7 @@ export type VideoItem = {
   authorHandle?: string | null;
   tracked?: boolean; // TrackedVideo (can re-check / remove)
   file?: 'saved' | 'saving' | 'failed' | null; // saved copy in our bucket (client videos only)
+  fileError?: string | null; // why the last save failed, if it did
 };
 
 /**
@@ -150,6 +151,7 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
                 : v.file === 'failed'
                   ? "We couldn't save a copy of this video. TikTok's player won't play videos with TikTok Shop links on a computer, so use Open on TikTok for those."
                   : "Plays in TikTok's own player. Videos with TikTok Shop links won't play here on a computer, so use Open on TikTok for those."}
+            {v.file !== 'saved' && v.fileError ? <><br />Last save attempt failed: {v.fileError}</> : null}
           </p>
         </div>
       </div>

@@ -11,6 +11,11 @@ export const MAX_FILE_ATTEMPTS = 3;
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const BATCH = 3;
 
+let announced = false;
+function log(msg: string) {
+  console.log(`[video files] ${msg}`);
+}
+
 /** Client videos that still need a saved copy. */
 export const needsFile: Prisma.TrackedVideoWhereInput = {
   campaignId: { not: null },
@@ -46,6 +51,10 @@ async function fetchMedia(url: string): Promise<Response> {
  */
 export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: number; failed: number; skipped?: string }> {
   const store = getStore();
+  if (!announced) {
+    announced = true;
+    log(!store ? 'off: S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are not all set' : !config.apifyToken ? 'off: APIFY_TOKEN is not set' : 'on: client videos will be saved to the bucket');
+  }
   if (!store) return { saved: 0, failed: 0, skipped: 'no storage' };
   if (!config.apifyToken) return { saved: 0, failed: 0, skipped: 'no token' };
   const videos = await prisma.trackedVideo.findMany({ where: needsFile, orderBy: { createdAt: 'asc' }, take: max });
@@ -53,9 +62,13 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
   try {
     await checkLimits();
   } catch (e) {
-    if (e instanceof LimitError) return { saved: 0, failed: 0, skipped: 'limit' };
+    if (e instanceof LimitError) {
+      log(`waiting: ${videos.length}+ client videos to save, but the Apify cap is reached (${e.message})`);
+      return { saved: 0, failed: 0, skipped: 'limit' };
+    }
     throw e;
   }
+  log(`downloading ${videos.length} client video(s) through Apify`);
   const ids = videos.map((v) => v.id);
   const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger: 'download', usedActor: true, startedAt: new Date(), videoIds: ids } });
   let items: ApifyItem[];
@@ -65,6 +78,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
     const error = e instanceof Error ? e.message : String(e);
     await prisma.trackedVideo.updateMany({ where: { id: { in: ids } }, data: { fileAttempts: { increment: 1 }, fileError: error } });
     await prisma.refreshJob.update({ where: { id: job.id }, data: { status: 'FAILED', error, finishedAt: new Date() } });
+    log(`Apify download run failed: ${error}`);
     return { saved: 0, failed: videos.length };
   }
   const byId = new Map(items.filter((i) => i.id).map((i) => [String(i.id), i]));
@@ -106,9 +120,12 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
         },
       });
       saved++;
+      log(`saved ${key} (${Math.round(bytes / 1024)} KB)`);
     } catch (e) {
       failed++;
-      await prisma.trackedVideo.update({ where: { id: v.id }, data: { fileAttempts: { increment: 1 }, fileError: e instanceof Error ? e.message : String(e) } });
+      const error = e instanceof Error ? e.message : String(e);
+      log(`could not save video ${v.videoId}: ${error}`);
+      await prisma.trackedVideo.update({ where: { id: v.id }, data: { fileAttempts: { increment: 1 }, fileError: error } });
     }
   }
   await prisma.refreshJob.update({ where: { id: job.id }, data: { status: failed && !saved ? 'FAILED' : 'DONE', error: failed ? `${failed} of ${videos.length} not saved` : null, finishedAt: new Date() } });
