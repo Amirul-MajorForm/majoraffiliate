@@ -56,7 +56,7 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
     <div className={`shell${open ? ' nav-open' : ''}`}>
       <div className="sb-scrim" onClick={() => setOpen(false)} />
       <nav className="sidebar" aria-label="Main">
-        <div className="sb-logo"><span className="sb-mark">M</span>MajorForm <span>Affiliates</span></div>
+        <div className="sb-logo"><span className="sb-mark">A</span>MajorForm <span>Affiliates</span></div>
         <div className="sb-label">Work</div>
         {work.map(item)}
         {user.role === 'ADMIN' ? (<><div className="sb-label">Admin</div>{admin.map(item)}</>) : null}

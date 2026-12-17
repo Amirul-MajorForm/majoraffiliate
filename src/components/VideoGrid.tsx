@@ -103,7 +103,7 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
             <iframe
               src={`https://www.tiktok.com/player/v1/${v.videoId}?autoplay=0&rel=0&description=1&music_info=0`}
               title="TikTok video player"
-              allow="encrypted-media; fullscreen; picture-in-picture"
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
               referrerPolicy="strict-origin-when-cross-origin"
             />
           ) : (

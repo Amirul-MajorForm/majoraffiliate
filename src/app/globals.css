@@ -1,29 +1,32 @@
-/* MajorView design tokens (DESIGN.md section 4). Do not add new colours, fonts, radii or shadows. */
+/* MajorView design tokens (DESIGN.md section 4), with an affiliate-specific violet palette so this
+   dashboard is easy to tell apart from the other MajorView dashboards. Change colours here only. */
 :root {
-  --bg: #edf2f7;
+  --bg: #f3f1f8;
   --surface: #ffffff;
-  --surface-hover: #f8fafc;
-  --surface-alt: #f1f5f9;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --surface-hover: #faf8fd;
+  --surface-alt: #f4f1f9;
+  --border: #e6e1ef;
+  --border-strong: #d2cae0;
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b; /* AA-safe muted for small text on white */
   --text-faint: #94a3b8;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-light: #dbeafe;
-  --accent-grad-from: #2563eb;
-  --accent-grad-to: #7c3aed;
-  --chart: #2563eb;
-  --sb-bg: #0d1f35;
-  --sb-hover: #152a42;
-  --sb-active: #1d3659;
-  --sb-border: #1a3050;
-  --sb-text: #7099be;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-light: #ede9fe;
+  --accent-grad-from: #7c3aed;
+  --accent-grad-to: #db2777;
+  --chart: #7c3aed;
+  --on-accent: #ffffff;
+  --sb-bg: #1c1030;
+  --sb-hover: #281842;
+  --sb-active: #372259;
+  --sb-border: #2c1b48;
+  --sb-text: #a996c8;
+  --sb-text-hover: #ece6f7;
   --sb-text-active: #ffffff;
-  --sb-label: #6b8bab;
-  --sb-accent: #3b82f6;
+  --sb-label: #8a77ab;
+  --sb-accent: #c084fc;
   --good: #15803d; --good-bg: #dcfce7;
   --bad: #b91c1c; --bad-bg: #fee2e2;
   --warn: #c2410c; --warn-bg: #fef3c7;
@@ -41,10 +44,11 @@
   color-scheme: light;
 }
 [data-theme='dark'] {
-  --bg: #080d1a; --surface: #111827; --surface-hover: #1a2235; --surface-alt: #162032;
-  --border: #1f2d45; --border-strong: #2d3f5a;
+  --bg: #0d0a16; --surface: #16121f; --surface-hover: #1f1a2b; --surface-alt: #1b1626;
+  --border: #2a2239; --border-strong: #3b3150;
   --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-muted: #8a9ab0; --text-faint: #64748b;
-  --accent: #3b82f6; --accent-hover: #60a5fa; --accent-light: #1e3a5f; --chart: #60a5fa;
+  --accent: #a78bfa; --accent-hover: #c4b5fd; --accent-light: #2e2250; --chart: #c4b5fd; --on-accent: #1a0f2e;
+  --sb-bg: #120a20; --sb-hover: #1e1433; --sb-active: #2c1d4a; --sb-border: #22163a;
   --good: #34d399; --good-bg: rgba(52, 211, 153, 0.15);
   --bad: #f87171; --bad-bg: rgba(248, 113, 113, 0.15);
   --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, 0.15); --amber: #fbbf24;
@@ -72,13 +76,13 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; letter-spacing: -0.01e
 .sb-logo span:not(.sb-mark) { color: var(--sb-text); font-weight: 500; }
 .sb-label { font: 600 10px var(--font-display); text-transform: uppercase; letter-spacing: .1em; color: var(--sb-label); padding: 14px 6px 6px; }
 .sb-item { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-nav); color: var(--sb-text); font-size: 13px; font-weight: 500; margin-bottom: 2px; transition: background .12s, color .12s; background: none; border: 0; width: 100%; text-align: left; cursor: pointer; }
-.sb-item:hover { background: var(--sb-hover); color: #dbe7f5; }
+.sb-item:hover { background: var(--sb-hover); color: var(--sb-text-hover); }
 .sb-item[aria-current='page'] { background: var(--sb-active); color: var(--sb-text-active); font-weight: 600; }
 .sb-item[aria-current='page']::before { content: ''; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--sb-accent); }
 .sb-item[aria-current='page']::after { content: ''; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--sb-accent); }
 .sb-count { margin-left: auto; font-size: 11px; color: var(--sb-text); }
 .sb-foot { margin-top: auto; border-top: 1px solid var(--sb-border); padding-top: 12px; }
-.sb-user { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: #dbe7f5; font-size: 12.5px; }
+.sb-user { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--sb-text-hover); font-size: 12.5px; }
 .sb-user small { display: block; color: var(--sb-text); font-size: 11px; }
 .sb-scrim { display: none; }
 .main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
@@ -116,8 +120,8 @@ button.tile { cursor: pointer; font: inherit; width: 100%; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--surface); color: var(--text-primary); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; text-decoration: none; }
 .btn:hover { background: var(--surface-hover); color: var(--text-primary); border-color: var(--border-strong); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
-.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.pri:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.pri:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .btn.danger { color: var(--bad); }
 .btn.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn.sm { height: 26px; padding: 0 9px; font-size: 11.5px; }

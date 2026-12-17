@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="auth-wrap">
       <div className="card auth-card">
         <div className="row" style={{ gap: 10 }}>
-          <span className="sb-mark">M</span>
+          <span className="sb-mark">A</span>
           <div>
             <h1 style={{ fontSize: 18 }}>MajorForm Affiliates</h1>
             <div className="muted small">Sign in with your team account.</div>
