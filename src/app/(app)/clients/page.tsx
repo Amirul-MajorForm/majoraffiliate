@@ -39,7 +39,7 @@ export default async function ClientsPage() {
                 const latest = c.campaigns[0];
                 return (
                   <tr key={c.id} id={`client-${c.id}`}>
-                    <td><Link href={`/campaigns?client=${c.id}`} style={{ fontWeight: 600 }}>{c.name}</Link></td>
+                    <td><Link href={`/clients/${c.id}`} style={{ fontWeight: 600 }}>{c.name}</Link></td>
                     <td className="num">{c.campaigns.length}</td>
                     <td>{latest ? <><Link href={`/campaigns/${latest.id}`}>{latest.name}</Link>{latest.startDate ? <span className="muted small"> · {date(latest.startDate)}</span> : null}</> : DASH}</td>
                     <td className="num">{creators.size}</td>
@@ -48,6 +48,7 @@ export default async function ClientsPage() {
                     <td className="num">{c._count.products}</td>
                     <td>
                       <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                        <Link className="btn sm" href={`/clients/${c.id}`}>Videos</Link>
                         <Link className="btn sm" href={`/campaigns?client=${c.id}`}>Campaigns</Link>
                         <Link className="btn sm" href={`/affiliates?client=${c.id}&view=list`}>Creators</Link>
                         <NewCampaign clientId={c.id} clientName={c.name} small />

@@ -61,7 +61,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={c.name} crumbs={<><Link href="/campaigns">Campaigns</Link> / <Link href={`/campaigns?client=${c.clientId}`}>{c.client.name}</Link></>} sub={`${c.startDate ? `${date(c.startDate)}${c.endDate ? ` to ${date(c.endDate)}` : ''} · ` : ''}${c.engagements.length} creators · ${c.videos.length} videos`}>
+      <PageHeader title={c.name} crumbs={<><Link href="/campaigns">Campaigns</Link> / <Link href={`/clients/${c.clientId}`}>{c.client.name}</Link></>} sub={`${c.startDate ? `${date(c.startDate)}${c.endDate ? ` to ${date(c.endDate)}` : ''} · ` : ''}${c.engagements.length} creators · ${c.videos.length} videos`}>
         <Link className="btn" href={`/affiliates?campaign=${c.id}&view=list&bl=include`}>Open in directory</Link>
       </PageHeader>
       <div className="page">
