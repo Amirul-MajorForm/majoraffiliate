@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon, type IconName } from './Icon';
+import { TILE_DRAG_TYPE } from './drag';
+import { api } from './client-fetch';
 
 type Nav = { href: string; label: string; icon: IconName; count?: number };
 
-export function Shell({ user, counts, open: openAccess = false, children }: { user: { name: string; email: string; role: string }; counts: { affiliates: number; blacklist: number }; open?: boolean; children: React.ReactNode }) {
+export function Shell({ user, counts, open: openAccess = false, children }: { user: { name: string; email: string; role: string }; counts: { affiliates: number; preferred: number; blacklist: number }; open?: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -21,6 +23,7 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
 
   const work: Nav[] = [
     { href: '/affiliates', label: 'Affiliates', icon: 'users', count: counts.affiliates },
+    { href: '/preferred', label: 'Preferred', icon: 'star', count: counts.preferred },
     { href: '/add', label: 'Add affiliate or videos', icon: 'plus' },
     { href: '/clients', label: 'Clients', icon: 'briefcase' },
     { href: '/campaigns', label: 'Campaigns', icon: 'flag' },
@@ -45,8 +48,46 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
     router.refresh();
   }
 
+  // Preferred accepts creator tiles dragged from the directory.
+  const [over, setOver] = useState(false);
+  const [flash, setFlash] = useState<{ text: string; bad?: boolean } | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2500);
+    return () => clearTimeout(t);
+  }, [flash]);
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(TILE_DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: async (e: React.DragEvent) => {
+      setOver(false);
+      const raw = e.dataTransfer.getData(TILE_DRAG_TYPE);
+      if (!raw) return;
+      e.preventDefault();
+      const { id, handle } = JSON.parse(raw) as { id: string; handle: string };
+      try {
+        await api(`/api/affiliates/${id}`, { method: 'PATCH', body: { preferred: true } });
+        setFlash({ text: `@${handle} added to Preferred` });
+        router.refresh();
+      } catch {
+        setFlash({ text: `Couldn't add @${handle}`, bad: true });
+      }
+    },
+  };
+
   const item = (n: Nav) => (
-    <Link key={n.href} href={n.href} className="sb-item" aria-current={active(n.href) ? 'page' : undefined}>
+    <Link
+      key={n.href}
+      href={n.href}
+      className={`sb-item${n.href === '/preferred' ? ' sb-drop' : ''}${n.href === '/preferred' && over ? ' over' : ''}`}
+      aria-current={active(n.href) ? 'page' : undefined}
+      {...(n.href === '/preferred' ? dropProps : {})}
+    >
       <Icon name={n.icon} />
       <span>{n.label}</span>
       {n.count != null && !active(n.href) ? <span className="sb-count">{n.count}</span> : null}
@@ -60,6 +101,7 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
         <div className="sb-logo"><span className="sb-mark">A</span>MajorForm <span>Affiliates</span></div>
         <div className="sb-label">Work</div>
         {work.map(item)}
+        {flash ? <div className={`sb-flash${flash.bad ? ' bad' : ''}`} role="status">{flash.text}</div> : null}
         {user.role === 'ADMIN' ? (<><div className="sb-label">Admin</div>{admin.map(item)}</>) : null}
         <div className="sb-foot">
           <button className="sb-item" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} />{dark ? 'Light theme' : 'Dark theme'}</button>

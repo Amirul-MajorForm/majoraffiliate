@@ -297,3 +297,16 @@ button.tile { cursor: pointer; font: inherit; width: 100%; }
 .client-chip.signed { background: transparent; border: 1px dashed var(--accent); padding: 1px 6px; }
 .move-video { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 .move-video select { max-width: 200px; }
+
+/* Preferred: drag tiles onto the sidebar item */
+.acard[draggable='true'] { cursor: grab; }
+.acard.dragging { opacity: .45; cursor: grabbing; }
+.acard.pref { border-color: var(--accent); }
+.pref-btn svg { transition: fill .12s; }
+.pref-btn.on { color: #d99a00; border-color: #e8c25a; }
+.pref-btn.on svg { fill: currentColor; }
+body.tile-dragging .sb-drop { outline: 1.5px dashed var(--sb-accent); outline-offset: -2px; }
+.sb-drop.over { background: var(--sb-active); color: var(--sb-text-active); transform: scale(1.03); transition: transform .12s, background .12s; }
+.sb-flash { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; font-size: 12px; background: var(--sb-active); color: var(--sb-text-active); }
+.sb-flash.bad { background: rgba(220, 60, 60, .2); }
+@media (prefers-reduced-motion: reduce) { .sb-drop.over { transform: none; } }

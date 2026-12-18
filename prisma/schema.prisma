@@ -107,6 +107,7 @@ model Affiliate {
   isBlacklisted   Boolean   @default(false)
   blacklistReason String?
   blacklistedAt   DateTime?
+  preferredAt     DateTime? // set when the team marks this creator as preferred
   blacklistedBy   String?
 
   handles      AffiliateHandle[]
@@ -122,6 +123,7 @@ model Affiliate {
   @@index([followers])
   @@index([engagementRate])
   @@index([isBlacklisted])
+  @@index([preferredAt])
   @@index([lastActivityAt])
 }
 

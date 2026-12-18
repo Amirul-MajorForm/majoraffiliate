@@ -14,6 +14,7 @@ export type Filters = {
   emax: number | null;
   bl: '' | 'include' | 'only';
   data: '' | 'stale' | 'novideos';
+  pref: '' | 'only';
   sort: 'followers' | 'engagement' | 'recent' | 'name';
   dir: 'asc' | 'desc';
   view: 'gallery' | 'list';
@@ -58,6 +59,7 @@ export function parseFilters(sp: SP): Filters {
     emax: numOrNull(pick(sp, 'emax')),
     bl: (['include', 'only'].includes(bl) ? bl : '') as Filters['bl'],
     data: (['stale', 'novideos'].includes(data) ? data : '') as Filters['data'],
+    pref: pick(sp, 'pref') === 'only' ? 'only' : '',
     sort: (['followers', 'engagement', 'recent', 'name'].includes(sort) ? sort : 'followers') as Filters['sort'],
     dir: pick(sp, 'dir') === 'asc' ? 'asc' : pick(sp, 'dir') === 'desc' ? 'desc' : sort === 'name' ? 'asc' : 'desc',
     view: pick(sp, 'view') === 'list' ? 'list' : 'gallery',
@@ -111,6 +113,7 @@ export function affiliateWhere(f: Filters, opts: { ignoreBlacklist?: boolean } =
   }
   if (f.data === 'stale') and.push({ enrichmentStatus: { in: ['NEEDS_REFRESH', 'FAILED', 'PENDING'] } });
   if (f.data === 'novideos') and.push({ videos: { none: {} } });
+  if (f.pref === 'only') and.push({ preferredAt: { not: null } });
   return and.length ? { AND: and } : {};
 }
 
