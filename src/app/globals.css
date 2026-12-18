@@ -125,6 +125,7 @@ button.tile { cursor: pointer; font: inherit; width: 100%; }
 .btn.danger { color: var(--bad); }
 .btn.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn.sm { height: 26px; padding: 0 9px; font-size: 11.5px; }
+.btn.sm.icon-btn { width: 26px; padding: 0; justify-content: center; flex: none; }
 .btn.icon { width: 32px; padding: 0; }
 .x-btn { width: 30px; height: 30px; border-radius: var(--r-control); border: 0; background: var(--surface-alt); color: var(--text-secondary); font-size: 18px; cursor: pointer; flex: none; }
 
@@ -188,9 +189,18 @@ button.tile { cursor: pointer; font: inherit; width: 100%; }
 /* ---------- avatars, cards ---------- */
 .av { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; flex: none; overflow: hidden; background: var(--accent-light); color: var(--accent); }
 .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
-.acard { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 9px; color: inherit; transition: background .12s, border-color .12s; }
-.acard:hover { background: var(--surface-hover); border-color: var(--border-strong); color: inherit; }
+.grid-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1200px) { .grid-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.acard { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 9px; color: inherit; min-width: 0; transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease-out, border-color .12s; }
+/* Hover lift: a small rise and shadow. Only on devices with a real pointer, and not with reduced motion. */
+@media (hover: hover) {
+  .acard:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(28, 16, 48, 0.12); border-color: var(--border-strong); color: inherit; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acard { transition: border-color .12s; }
+  .acard:hover { transform: none; }
+}
 .acard.bl { border-left: 4px solid var(--bad); }
 .acard { position: relative; }
 /* The handle link covers the whole tile; the controls sit above it. */
@@ -198,7 +208,7 @@ button.tile { cursor: pointer; font: inherit; width: 100%; }
 .acard-link:focus-visible { outline: none; }
 .acard:has(.acard-link:focus-visible) { box-shadow: 0 0 0 3px var(--accent-light); border-color: var(--accent); }
 .tile-ctl { position: relative; z-index: 1; }
-.cap-select { height: 24px; font-size: 11px; font-weight: 600; padding: 0 22px 0 8px; background-position: right 6px center; border-radius: var(--r-badge); background-color: var(--surface-alt); border-color: transparent; color: var(--text-secondary); }
+.cap-select { width: 100%; min-width: 0; text-overflow: ellipsis; height: 24px; font-size: 11px; font-weight: 600; padding: 0 22px 0 8px; background-position: right 6px center; border-radius: var(--r-badge); background-color: var(--surface-alt); border-color: transparent; color: var(--text-secondary); }
 .cap-select.unknown { color: var(--text-muted); }
 .acard-clients { display: flex; flex-direction: column; gap: 4px; }
 .client-chip { display: inline-flex; padding: 2px 7px; border-radius: var(--r-badge); background: var(--accent-light); color: var(--accent); font-size: 11px; font-weight: 600; white-space: nowrap; }

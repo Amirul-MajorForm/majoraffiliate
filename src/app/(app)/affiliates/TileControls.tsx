@@ -33,7 +33,7 @@ export function CapabilitySelect({ id, handle, live, video }: { id: string; hand
     }
   }
   return (
-    <span className="tile-ctl row" style={{ gap: 6 }}>
+    <span className="tile-ctl row grow" style={{ gap: 6, minWidth: 0 }}>
       <select
         className={`select cap-select${value ? '' : ' unknown'}`}
         aria-label={`Capability of @${handle}`}
@@ -44,7 +44,7 @@ export function CapabilitySelect({ id, handle, live, video }: { id: string; hand
         <option value="">Capability unknown</option>
         <option value="live">Livestream</option>
         <option value="video">Short video</option>
-        <option value="both">Livestream + short video</option>
+        <option value="both">Live + video</option>
       </select>
       {state === 'error' ? <span className="small" style={{ color: 'var(--bad)' }} role="alert">Not saved</span> : null}
     </span>
@@ -58,11 +58,12 @@ export function TileBlacklist({ id, handle, isBlacklisted, askName }: { id: stri
     <>
       <button
         type="button"
-        className={`btn sm tile-ctl ${isBlacklisted ? '' : 'danger'}`}
+        className={`btn sm icon-btn tile-ctl ${isBlacklisted ? '' : 'danger'}`}
         onClick={() => setOpen(true)}
         title={isBlacklisted ? `Remove @${handle} from the blacklist` : `Blacklist @${handle}`}
+        aria-label={isBlacklisted ? `Remove @${handle} from the blacklist` : `Blacklist @${handle}`}
       >
-        <Icon name="ban" size={13} />{isBlacklisted ? 'Unblacklist' : 'Blacklist'}
+        <Icon name="ban" size={13} />
       </button>
       {open ? <BlacklistDialog id={id} handle={handle} isBlacklisted={isBlacklisted} askName={askName} onClose={() => setOpen(false)} /> : null}
     </>

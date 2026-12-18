@@ -98,10 +98,10 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
           <div className="grid-cards">
             {rows.map((a) => (
               <div key={a.id} className={`acard${a.isBlacklisted ? ' bl' : ''}`}>
-                <div className="row" style={{ gap: 10 }}>
-                  <Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={44} />
+                <div className="row" style={{ gap: 8 }}>
+                  <Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={36} />
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <Link href={`/affiliates/${a.id}`} className="acard-link ellipsis" style={{ display: 'block', fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>@{a.handle}</Link>
+                    <Link href={`/affiliates/${a.id}`} className="acard-link ellipsis" title={`@${a.handle}`} style={{ display: 'block', fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>@{a.handle}</Link>
                     <div className="ellipsis muted small">{a.displayName || DASH}</div>
                   </div>
                 </div>
@@ -110,11 +110,11 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
                   <div className="grow"><div className="lbl">Followers</div><div className="kpi-sm">{compact(a.followers)}</div></div>
                   <div className="grow" title={ER_LABEL}><div className="lbl">Eng. rate</div><div className="kpi-sm">{pct(a.engagementRate)}</div></div>
                 </div>
-                <div className="row wrap" style={{ gap: 5 }}>
+                <div className="row" style={{ gap: 5 }}>
                   <CapabilitySelect id={a.id} handle={a.handle} live={a.canLivestream} video={a.canVideo} />
-                  {a.enrichmentStatus !== 'OK' ? <DataPill status={a.enrichmentStatus} /> : null}
-                  <span style={{ marginLeft: 'auto' }}><TileBlacklist id={a.id} handle={a.handle} isBlacklisted={a.isBlacklisted} askName={askName} /></span>
+                  <TileBlacklist id={a.id} handle={a.handle} isBlacklisted={a.isBlacklisted} askName={askName} />
                 </div>
+                {a.enrichmentStatus !== 'OK' ? <div><DataPill status={a.enrichmentStatus} /></div> : null}
                 <div className="acard-clients">
                   <span className="lbl">Clients worked with</span>
                   {workedWith(a).length ? (
