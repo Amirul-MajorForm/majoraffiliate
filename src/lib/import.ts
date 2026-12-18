@@ -18,7 +18,13 @@ function cellText(v: ExcelJS.CellValue): string {
   if (typeof v === 'object') {
     const o = v as unknown as Record<string, unknown>;
     if (Array.isArray(o.richText)) return (o.richText as { text: string }[]).map((r) => r.text).join('');
-    if ('text' in o && o.text != null) return typeof o.text === 'object' ? cellText(o.text as ExcelJS.CellValue) : String(o.text);
+    if ('text' in o && o.text != null) {
+      const text = typeof o.text === 'object' ? cellText(o.text as ExcelJS.CellValue) : String(o.text);
+      // A video link shown as other words ("video", "here"): keep the link itself.
+      const href = typeof o.hyperlink === 'string' ? o.hyperlink : '';
+      if (href && !/https?:\/\//i.test(text) && /tiktok\.com\/(@[^/]+\/video\/|t\/)|\b(vt|vm)\.tiktok\.com\//i.test(href)) return href;
+      return text;
+    }
     if ('hyperlink' in o) return String(o.hyperlink);
     if ('result' in o) return cellText(o.result as ExcelJS.CellValue);
     if ('error' in o) return '';
@@ -35,7 +41,7 @@ const COLS: [string, RegExp][] = [
   ['posted', /posted content/i],
   ['video', /video link/i],
   ['comment', /^comment/i],
-  ['product', /^product$/i],
+  ['product', /^product(s|\(s\))?( to be sent)?$/i],
   ['campaign', /campaign name/i],
   ['timestamp', /^timestamp$/i],
   ['name', /^name$/i],
@@ -65,6 +71,7 @@ function mapHeader(cells: string[]): Record<string, number> {
 const STATUS: Record<string, EngagementStatus> = {
   contacted: 'CONTACTED',
   'pending content': 'PENDING_CONTENT',
+  delivered: 'PENDING_CONTENT', // sample delivered, waiting on the video
   'content posted': 'CONTENT_POSTED',
   shortlisted: 'SHORTLISTED',
   declined: 'DECLINED',
@@ -140,7 +147,9 @@ export async function buildPlan(buffer: Buffer | ArrayBuffer, opts: { clientName
       }
     }
     if (!headerRow) continue;
-    const kind: 'campaign' | 'recruitment' = cols.campaign !== undefined || cols.video !== undefined ? 'campaign' : 'recruitment';
+    // Campaign tabs: a campaign or video link column, or a progress tracker (Status + Posted content) that isn't a sign-up form.
+    const tracker = cols.status !== undefined && cols.posted !== undefined && cols.timestamp === undefined;
+    const kind: 'campaign' | 'recruitment' = cols.campaign !== undefined || cols.video !== undefined || tracker ? 'campaign' : 'recruitment';
     const get = (cells: string[], k: string) => (cols[k] === undefined ? '' : (cells[cols[k]] ?? '').trim());
     const dataRows = rowsText.filter((r) => r.n > headerRow && get(r.cells, 'handle'));
     const sheetHasCampaignNames = dataRows.some((r) => get(r.cells, 'campaign'));
@@ -181,7 +190,7 @@ export async function buildPlan(buffer: Buffer | ArrayBuffer, opts: { clientName
         defaultSkip = true;
       }
 
-      const videoCell = kind === 'campaign' ? get(c, 'video') : get(c, 'posted');
+      const videoCell = get(c, 'video') || get(c, 'posted');
       const videoLinks = splitLinks(videoCell).map((l) => (/^@\/video\//.test(l) && handle ? `https://www.tiktok.com/@${handle}${l.slice(1)}` : l));
       if (videoLinks.some((l, i) => l !== splitLinks(videoCell)[i])) notes.push('Link had no handle: filled in from the handle column.');
       if (videoLinks.length > 1) notes.push(`${videoLinks.length} links in one cell: split into separate videos.`);
@@ -340,6 +349,7 @@ export type ApplySummary = {
   videosAlreadyTracked: number;
   recruitmentsCreated: number;
   recruitmentsUpdated: number;
+  recruitmentsReplaced: number;
   contactsSaved: number;
   keptManualEdits: number;
   rowsSkipped: number;
@@ -362,6 +372,7 @@ export async function applyPlan(batchId: string, userId: string): Promise<ApplyS
     videosAlreadyTracked: 0,
     recruitmentsCreated: 0,
     recruitmentsUpdated: 0,
+    recruitmentsReplaced: 0,
     contactsSaved: 0,
     keptManualEdits: 0,
     rowsSkipped: 0,
@@ -504,6 +515,8 @@ export async function applyPlan(batchId: string, userId: string): Promise<ApplyS
           }
           await link(r, 'engagement', engagementId);
           await addVideos(r, affiliateId, campaign.id, engagementId);
+          // Earlier imports read tracker tabs as sign-up forms: drop those sign-up records for this tab and creator.
+          s.recruitmentsReplaced += (await tx.recruitmentRecord.deleteMany({ where: { sourceKey: { startsWith: `${client.id}|${r.sheet}|${act.handle}|` } } })).count;
         } else {
           const sourceKey = `${client.id}|${r.sheet}|${act.handle}|${r.submittedAt ?? `row${r.row}`}`;
           const fields = {

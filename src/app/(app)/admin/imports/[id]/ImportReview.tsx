@@ -20,6 +20,7 @@ const SUMMARY_LABEL: Record<string, string> = {
   videosAlreadyTracked: 'Videos already tracked',
   recruitmentsCreated: 'New recruitment answers',
   recruitmentsUpdated: 'Recruitment answers updated',
+  recruitmentsReplaced: 'Old sign-up entries replaced by campaign rows',
   contactsSaved: 'Personal detail records',
   keptManualEdits: 'Hand edits kept',
   rowsSkipped: 'Rows skipped',

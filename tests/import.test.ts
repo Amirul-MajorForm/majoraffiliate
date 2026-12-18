@@ -123,3 +123,25 @@ describe('workbook import', () => {
     expect(rowAction(row, { rows: { [row.key]: { campaign: 'Chosen' } } })).toMatchObject({ apply: true, campaign: 'Chosen' });
   });
 });
+
+describe('monthly tracker tabs', () => {
+  it('reads a Status + Posted Content tab as a campaign named after the tab', async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('September');
+    ws.addRow(['', '', '', '', 'Fixture product: 5 affiliates']);
+    ws.addRow([]);
+    ws.addRow(['Name', 'TikTok Handle (WITHOUT @)', 'Whatsapp Number', 'Address For Sample Delivery', 'Product To Be Sent', 'Product Code', 'Qty', 'Link', 'Status', 'Tracker Number', 'Posted Content']);
+    ws.addRow(['Fixture One', 'fx.one', '', '', 'Fixture Essence', '', '', '', 'Content Posted', '', { text: 'video', hyperlink: 'https://www.tiktok.com/@fx.one/video/7400000000000000031?_r=1' }]);
+    ws.addRow(['Fixture Two', 'fx.two', '', '', 'Fixture Essence', '', '', '', 'Delivered', '', '']);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const { plan } = await buildPlan(buf, { clientName: FIXTURE.client, includePersonal: false });
+    expect(plan.sheets[0].kind).toBe('campaign');
+    const [one, two] = plan.rows;
+    expect(one.campaign).toBe('September');
+    expect(one.status).toBe('CONTENT_POSTED');
+    expect(one.products).toEqual(['Fixture Essence']);
+    expect(one.videoLinks).toEqual(['https://www.tiktok.com/@fx.one/video/7400000000000000031?_r=1']);
+    expect(two.status).toBe('PENDING_CONTENT');
+  });
+});
