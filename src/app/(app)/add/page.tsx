@@ -18,9 +18,9 @@ export default async function AddPage() {
         <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <h2 style={{ fontSize: 15 }}>Add an affiliate</h2>
-            <p className="small muted" style={{ margin: '4px 0 0' }}>Accepts @username, username, or a TikTok profile link.</p>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>Accepts @username, username, a TikTok profile link, or profile screenshots.</p>
           </div>
-          <AddAffiliate lookupsOn={!!config.apifyToken} />
+          <AddAffiliate lookupsOn={!!config.apifyToken} screenshotsOn={!!config.anthropicKey} />
         </section>
         <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>

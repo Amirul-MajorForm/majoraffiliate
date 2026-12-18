@@ -7,6 +7,9 @@ export const config = {
   get apifyToken() {
     return process.env.APIFY_TOKEN?.trim() || '';
   },
+  get anthropicKey() {
+    return process.env.ANTHROPIC_API_KEY?.trim() || '';
+  },
   get resultsPerProfile() {
     return Math.min(int('APIFY_RESULTS_PER_PROFILE', 15), 50);
   },

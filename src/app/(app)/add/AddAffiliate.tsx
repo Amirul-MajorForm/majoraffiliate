@@ -6,6 +6,7 @@ import { api } from '@/components/client-fetch';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
 import { compact, pct } from '@/lib/format';
+import { ScreenshotReader } from './ScreenshotReader';
 
 type Mini = { id: string; handle: string; displayName: string | null; avatarUrl: string | null; followers: number | null; isBlacklisted: boolean; blacklistReason: string | null };
 type Resolved =
@@ -13,18 +14,22 @@ type Resolved =
   | { ok: true; handle: string; status: 'lookup_failed'; reason: string; error: string }
   | { ok: true; handle: string; status: 'new'; profile: { handle: string; displayName: string | null; avatarUrl: string | null; followers: number | null; privateAccount: boolean; engagementRate: number | null; engagementSample: number; posts: number } };
 
-export function AddAffiliate({ lookupsOn }: { lookupsOn: boolean }) {
+export function AddAffiliate({ lookupsOn, screenshotsOn }: { lookupsOn: boolean; screenshotsOn: boolean }) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [res, setRes] = useState<Resolved | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function preview(e?: React.FormEvent) {
+  async function preview(e?: React.FormEvent, value = input) {
     e?.preventDefault();
     setErr(''); setRes(null); setBusy(true);
-    try { setRes(await api<Resolved>('/api/affiliates/resolve', { body: { input } })); } catch (ex) { setErr((ex as Error).message); }
+    try { setRes(await api<Resolved>('/api/affiliates/resolve', { body: { input: value } })); } catch (ex) { setErr((ex as Error).message); }
     setBusy(false);
+  }
+  function pickFromScreenshot(handle: string) {
+    setInput(handle);
+    preview(undefined, handle);
   }
   async function save(manual: boolean) {
     setBusy(true); setErr('');
@@ -45,6 +50,7 @@ export function AddAffiliate({ lookupsOn }: { lookupsOn: boolean }) {
         </label>
         <button className="btn pri" disabled={busy || !input.trim()}>{busy && !res ? 'Looking up…' : 'Preview'}</button>
       </form>
+      <ScreenshotReader enabled={screenshotsOn} onPick={pickFromScreenshot} />
       {!lookupsOn ? <div className="notice info"><Icon name="alert" size={14} />TikTok lookups are off until an Apify token is added. New affiliates are saved by hand and marked Needs refresh.</div> : null}
       {err ? <div className="notice error" role="alert">{err}</div> : null}
       {busy && !res ? (

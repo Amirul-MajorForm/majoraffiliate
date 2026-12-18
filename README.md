@@ -48,6 +48,7 @@ Also run `npm run lint` (type check) and `npm run build` before shipping.
 | `REFRESH_INTERVAL_DAYS` | no (14) | How often each profile refreshes automatically. `0` turns scheduled refreshes off. |
 | `REFRESH_BATCH_SIZE` | no (5) | Jobs processed per minute. |
 | `MANUAL_REFRESH_COOLDOWN_MINUTES` | no (30) | Wait time between manual refreshes of the same profile. |
+| `ANTHROPIC_API_KEY` | for screenshot upload | Server-side only. Lets **Add affiliate** read the @handle from profile screenshots with Claude (about 1 to 2 US cents per screenshot). Screenshots are sent to Anthropic to be read and are not stored by the app. Without it, the upload box shows as off and handles are typed in. |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for saved videos | An S3-compatible bucket (Railway Buckets, Cloudflare R2, AWS S3) for saved copies of client videos. Without them, videos play through TikTok's player only. |
 | `S3_FORCE_PATH_STYLE` | no (false) | Set `true` if the bucket needs path-style addresses (uploads fail with a bucket-not-found or DNS error). |
 | `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details stay hidden. |
@@ -94,6 +95,7 @@ Admins go to **Workbook import**, choose the client, and upload the `.xlsx`. The
 1. In Railway, create a project, then **New → Database → PostgreSQL**.
 2. **New → GitHub Repo** and pick this repository. Railway reads `railway.json`, installs with `npm ci`, builds with `npm run build`, and starts with `npm start`. Start runs `prisma migrate deploy` first, so the schema is always current.
 3. On the app service, set the variables: `DATABASE_URL` (use Railway's reference to the Postgres service), `APP_URL` (the Railway or custom domain), `APIFY_TOKEN`, and any limits you want to change.
+   For screenshot upload, create an API key at console.anthropic.com and set it as `ANTHROPIC_API_KEY`.
    For saved client videos, add a bucket (**New → Bucket**) and set `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` on the app service as references to the bucket's own variables.
 4. Keep the app at **one replica**. The built-in scheduler runs inside the app. With more replicas, set `ENABLE_SCHEDULER=false` and call the cron endpoint from a Railway cron service instead.
 5. Login is off by default, so the app is ready to use once it deploys. If you set `REQUIRE_LOGIN=true`, open the service shell and create the first admin:
