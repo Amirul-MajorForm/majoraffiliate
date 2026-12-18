@@ -10,7 +10,7 @@ import { actorPostUrl } from './tiktok';
 
 export const MAX_FILE_ATTEMPTS = 3;
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
-const BATCH = 3;
+const BATCH = 10;
 
 let announced = false;
 function log(msg: string) {
@@ -70,7 +70,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
   }
   if (!videos.length) return { saved: 0, failed: 0 };
   try {
-    await checkLimits();
+    await checkLimits('download');
   } catch (e) {
     if (e instanceof LimitError) {
       log(`waiting: ${videos.length}+ client videos to save, but the Apify cap is reached (${e.message})`);

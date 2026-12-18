@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { setStoreForTests, type Store } from '@/lib/storage';
 import { saveMissingVideoFiles, MAX_FILE_ATTEMPTS } from '@/lib/video-files';
 import { fileStatus } from '@/lib/video-file-status';
+import { checkLimits } from '@/lib/apify';
 import { GET as fileGET } from '@/app/api/videos/[id]/file/route';
 import { DELETE as videoDELETE } from '@/app/api/videos/[id]/route';
 import { resetDb, makeUser, req, ctx, makeAffiliate } from './helpers';
@@ -184,6 +185,33 @@ describe('saved copies of client videos', () => {
     stubFetch({ actorStatus: 502 });
     expect(await saveMissingVideoFiles()).toEqual({ saved: 0, failed: 1 });
     expect(await prisma.refreshJob.count({ where: { usedActor: true, trigger: 'download' } })).toBe(1);
+  });
+
+  it('ignores the hourly cap and does not use it up, but respects the monthly cap', async () => {
+    await clientVideo();
+    process.env.APIFY_MAX_RUNS_PER_HOUR = '0';
+    try {
+      stubFetch({ items: [dl('111', MEDIA)] });
+      expect(await saveMissingVideoFiles()).toEqual({ saved: 1, failed: 0 });
+    } finally {
+      delete process.env.APIFY_MAX_RUNS_PER_HOUR;
+    }
+    // The download run does not count toward the hourly cap for profile lookups.
+    process.env.APIFY_MAX_RUNS_PER_HOUR = '1';
+    try {
+      await expect(checkLimits()).resolves.toBeUndefined();
+    } finally {
+      delete process.env.APIFY_MAX_RUNS_PER_HOUR;
+    }
+    await clientVideo('333');
+    process.env.APIFY_MONTHLY_RUN_CAP = '1';
+    try {
+      stubFetch();
+      expect((await saveMissingVideoFiles()).skipped).toBe('limit');
+      expect(calls).toHaveLength(0);
+    } finally {
+      delete process.env.APIFY_MONTHLY_RUN_CAP;
+    }
   });
 
   it('does nothing without storage', async () => {

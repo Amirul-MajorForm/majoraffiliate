@@ -70,7 +70,7 @@ Never commit `.env`, workbooks or database dumps. `.gitignore` already blocks th
 TikTok's embedded player will not play videos with TikTok Shop links on a computer. So once a bucket is set up, the app saves a copy of every **video tracked for a campaign** and plays that instead. Public feed posts are never downloaded.
 
 - Files come from a separate Apify actor, `epctex/tiktok-video-downloader` (about $0.003 a video), because the profile scraper cannot fetch videos with TikTok Shop links. Profiles and view counts still use `clockworks/tiktok-scraper`.
-- The scheduler saves up to 3 missing videos a minute: one downloader run, then a straight copy into the bucket. Each run counts against the lookup caps.
+- The scheduler saves up to 10 missing videos a minute: one downloader run, then a straight copy into the bucket. Downloads do not count toward or wait for the hourly lookup cap, so profile refreshes never pause behind them. They do count toward the monthly cap.
 - Saved copies stay in the bucket until the tracked video is removed from the app.
 - Files over 300 MB, or anything that is not a video, are refused. A video that fails 3 times is left alone and plays through TikTok's player.
 - The bucket stays private. The player gets a signed link that expires after 15 minutes.
