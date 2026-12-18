@@ -6,11 +6,21 @@ import { Icon } from '@/components/Icon';
 
 export function UploadForm({ clients }: { clients: string[] }) {
   const router = useRouter();
-  const [client, setClient] = useState(clients[0] ?? '');
+  const [client, setClient] = useState('');
+  const [guessed, setGuessed] = useState(false);
   const [personal, setPersonal] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // Suggest the client whose name is in the file name (e.g. "Mentholatum_Affiliates.xlsx"), only if the box is empty.
+  function pick(f: File | null) {
+    setFile(f);
+    if (!f || (client.trim() && !guessed)) return;
+    const base = f.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const hit = [...clients].sort((a, b) => b.length - a.length).find((c) => base.includes(c.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()));
+    setClient(hit ?? '');
+    setGuessed(!!hit);
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
@@ -28,13 +38,13 @@ export function UploadForm({ clients }: { clients: string[] }) {
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <label className="field">
         <span className="lbl">Client</span>
-        <input className="input" list="client-list" value={client} onChange={(e) => setClient(e.target.value)} placeholder="Type a client name" required />
+        <input className="input" list="client-list" value={client} onChange={(e) => { setClient(e.target.value); setGuessed(false); }} placeholder="Type or pick the client this workbook is for" required />
         <datalist id="client-list">{clients.map((c) => <option key={c} value={c} />)}</datalist>
-        <span className="help">Recruitment tabs are linked to this client. A new name creates the client.</span>
+        <span className="help">{guessed ? `Picked from the file name. Check it's right. ` : ''}Everything in the workbook is filed under this client. A new name creates the client.</span>
       </label>
       <label className="field">
         <span className="lbl">Workbook (.xlsx)</span>
-        <input className="input" style={{ paddingTop: 5 }} type="file" accept=".xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+        <input className="input" style={{ paddingTop: 5 }} type="file" accept=".xlsx" onChange={(e) => pick(e.target.files?.[0] ?? null)} required />
       </label>
       <label className="row small" style={{ alignItems: 'flex-start' }}>
         <input type="checkbox" checked={personal} onChange={(e) => setPersonal(e.target.checked)} style={{ marginTop: 2 }} />

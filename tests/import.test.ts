@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db';
 import { applyPlan, buildPlan, rowAction, SIGNUP_CAMPAIGN } from '@/lib/import';
+import { moveImportToClient } from '@/lib/import-move';
 import type { Prisma } from '@prisma/client';
 import { resetDb, makeUser } from './helpers';
 import { buildFixtureWorkbook, FIXTURE } from './fixtures/workbook';
@@ -143,5 +144,26 @@ describe('monthly tracker tabs', () => {
     expect(one.products).toEqual(['Fixture Essence']);
     expect(one.videoLinks).toEqual(['https://www.tiktok.com/@fx.one/video/7400000000000000031?_r=1']);
     expect(two.status).toBe('PENDING_CONTENT');
+  });
+});
+
+describe('moving an import to another client', () => {
+  it('moves what the import created and leaves the old client as it was', async () => {
+    const { user } = await makeUser('ADMIN');
+    const other = await prisma.client.create({ data: { name: FIXTURE.client } });
+    const keep = await prisma.campaign.create({ data: { clientId: other.id, name: 'Older campaign' } });
+    const { batchId } = await runImport(user.id, await buildFixtureWorkbook(), true);
+    const moved = await moveImportToClient(batchId, 'Fixture Right Client', user.id);
+    expect(moved.campaignsMoved).toBeGreaterThan(0);
+    const right = await prisma.client.findUniqueOrThrow({ where: { name: 'Fixture Right Client' }, include: { campaigns: true, recruitments: true, products: true } });
+    const left = await prisma.client.findUniqueOrThrow({ where: { id: other.id }, include: { campaigns: true, recruitments: true, products: true } });
+    expect(left.campaigns.map((c) => c.id)).toEqual([keep.id]);
+    expect(left.recruitments).toHaveLength(0);
+    expect(left.products).toHaveLength(0);
+    expect(right.recruitments.length).toBeGreaterThan(0);
+    expect(right.recruitments.every((r) => r.sourceKey.startsWith(`${right.id}|`))).toBe(true);
+    expect(await prisma.trackedVideo.count({ where: { campaign: { clientId: other.id } } })).toBe(0);
+    expect((await prisma.importBatch.findUniqueOrThrow({ where: { id: batchId } })).clientName).toBe('Fixture Right Client');
+    await expect(moveImportToClient(batchId, 'Fixture Right Client', user.id)).rejects.toThrow(/already under/);
   });
 });
