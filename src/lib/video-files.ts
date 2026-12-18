@@ -23,7 +23,7 @@ export const needsFile: Prisma.TrackedVideoWhereInput = {
   state: 'OK',
   videoId: { not: null },
   canonicalUrl: { not: null },
-  fileKey: null,
+  OR: [{ fileKey: null }, { fileRefetch: true }],
   fileAttempts: { lt: MAX_FILE_ATTEMPTS },
 };
 
@@ -103,7 +103,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
       failed++;
       const error = it.error || 'The post does not exist, or it is private or deleted.';
       log(`video ${v.videoId} is unavailable: ${error}`);
-      await prisma.trackedVideo.update({ where: { id: v.id }, data: { state: 'UNAVAILABLE', error, fileAttempts: MAX_FILE_ATTEMPTS, fileError: error } });
+      await prisma.trackedVideo.update({ where: { id: v.id }, data: { state: 'UNAVAILABLE', error, fileAttempts: MAX_FILE_ATTEMPTS, fileError: error, fileRefetch: false } });
       continue;
     }
     try {
@@ -121,7 +121,12 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
           },
         }),
       );
-      await store.put(key, counted, 'video/mp4');
+      // A stalled upload must not hold up every later pass of the scheduler.
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        store.put(key, counted, 'video/mp4'),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Saving the video took longer than 5 minutes.')), 5 * 60e3); }),
+      ]).finally(() => clearTimeout(timer));
       await prisma.trackedVideo.update({
         where: { id: v.id },
         data: {
@@ -129,6 +134,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
           fileBytes: bytes,
           fileStoredAt: new Date(),
           fileError: null,
+          fileRefetch: false,
           fileAttempts: { increment: 1 },
         },
       });

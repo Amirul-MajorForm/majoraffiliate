@@ -31,6 +31,7 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
   ];
   const admin: Nav[] = [
     { href: '/admin/imports', label: 'Workbook import', icon: 'upload' },
+    { href: '/admin/jobs', label: 'Background jobs', icon: 'refresh' },
     { href: '/admin/users', label: 'Team & access', icon: 'shield' },
   ];
   const active = (href: string) => path === href || path.startsWith(href + '/');

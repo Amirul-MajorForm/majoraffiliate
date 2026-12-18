@@ -24,9 +24,16 @@ export async function enqueueVideoCheck(videoIds: string[], trigger: string, use
   return prisma.refreshJob.create({ data: { kind: 'VIDEO', trigger, videoIds, requestedBy: userId } });
 }
 
-/** Run queued jobs, oldest first. Profile jobs stop early when the Apify limit is hit. */
-export async function processQueue(max = config.refreshBatchSize) {
-  const jobs = await prisma.refreshJob.findMany({ where: { status: 'QUEUED' }, orderBy: { createdAt: 'asc' }, take: max });
+/** Jobs a person asked for. They run before downloads and the background profile schedule. */
+export const PRIORITY_TRIGGERS = ['stats', 'manual', 'add'];
+
+/** Run queued jobs, oldest first. With `priority`, only jobs a person asked for. */
+export async function processQueue(max = config.refreshBatchSize, opts: { priority?: boolean } = {}) {
+  const jobs = await prisma.refreshJob.findMany({
+    where: { status: 'QUEUED', ...(opts.priority ? { trigger: { in: PRIORITY_TRIGGERS } } : {}) },
+    orderBy: { createdAt: 'asc' },
+    take: max,
+  });
   for (const job of jobs) {
     const claimed = await prisma.refreshJob.updateMany({ where: { id: job.id, status: 'QUEUED' }, data: { status: 'RUNNING', startedAt: new Date() } });
     if (!claimed.count) continue;
@@ -39,8 +46,9 @@ export async function processQueue(max = config.refreshBatchSize) {
           const exists = await prisma.trackedVideo.findUnique({ where: { id }, select: { id: true } });
           if (exists) await enrichVideo(id);
         }
-        await refreshVideoMetrics(job.videoIds, job.trigger === 'stats' ? 'stats' : 'metrics').catch(() => undefined);
-        await prisma.refreshJob.update({ where: { id: job.id }, data: { status: 'DONE', finishedAt: new Date() } });
+        const r = await refreshVideoMetrics(job.videoIds, job.trigger === 'stats' ? 'stats' : 'metrics').catch((e) => ({ skipped: e instanceof Error ? e.message : String(e) }));
+        // A skipped stats run (cap reached, no token) is recorded so it shows on Background jobs.
+        await prisma.refreshJob.update({ where: { id: job.id }, data: { status: r?.skipped ? 'SKIPPED' : 'DONE', error: r?.skipped ?? null, finishedAt: new Date() } });
       } else {
         await prisma.refreshJob.update({ where: { id: job.id }, data: { status: 'SKIPPED', finishedAt: new Date() } });
       }
@@ -52,15 +60,16 @@ export async function processQueue(max = config.refreshBatchSize) {
 }
 
 /** Views and likes for tracked videos come from the actor (oEmbed has no counts). One run per batch. */
-export async function refreshVideoMetrics(ids: string[], trigger: 'metrics' | 'stats' = 'metrics') {
-  if (!config.apifyToken || !ids.length) return;
+export async function refreshVideoMetrics(ids: string[], trigger: 'metrics' | 'stats' = 'metrics'): Promise<{ skipped?: string } | void> {
+  if (!config.apifyToken) return { skipped: 'TikTok lookups are off: no Apify token is set.' };
+  if (!ids.length) return;
   const found = await prisma.trackedVideo.findMany({ where: { id: { in: ids }, state: 'OK', canonicalUrl: { not: null } }, include: { affiliate: { select: { handle: true } } } });
   const urls = found.map(actorPostUrl).filter((u): u is string => !!u);
   if (!urls.length) return;
   try {
     await checkLimits(trigger === 'stats' ? 'stats' : 'lookup');
   } catch (e) {
-    if (e instanceof LimitError) return;
+    if (e instanceof LimitError) return { skipped: e.message };
     throw e;
   }
   const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger, usedActor: true, startedAt: new Date(), videoIds: ids } });
@@ -111,21 +120,60 @@ export async function scheduleDue(now = new Date()) {
   return due.length;
 }
 
-let running = false;
+/** What the scheduler is doing. Kept on globalThis so every bundle of the server shares one copy. */
+export type SchedulerState = { running: boolean; startedAt: number | null; step: string; lastFinishedAt: number | null; lastError: string | null; stuckResets: number };
+export function schedulerState(): SchedulerState {
+  const g = globalThis as unknown as { __mfTick?: SchedulerState };
+  return (g.__mfTick ??= { running: false, startedAt: null, step: 'idle', lastFinishedAt: null, lastError: null, stuckResets: 0 });
+}
+
+/** A pass that runs longer than this is treated as stuck, so it can't block every later pass. */
+const STUCK_MS = 20 * 60e3;
+/** Jobs left RUNNING this long were cut off (restart, crash, hang). */
+const STALE_JOB_MS = 30 * 60e3;
+
+/** Mark jobs cut off by a restart or a hang as failed, so they stop blocking new ones. */
+export async function failStaleJobs(now = Date.now()) {
+  const r = await prisma.refreshJob.updateMany({
+    where: { status: 'RUNNING', startedAt: { lt: new Date(now - STALE_JOB_MS) } },
+    data: { status: 'FAILED', error: 'Stopped before it finished (the app restarted or the run hung).', finishedAt: new Date(now) },
+  });
+  if (r.count) console.log(`[scheduler] marked ${r.count} stuck job(s) as failed`);
+  return r.count;
+}
+
 export async function tick() {
-  if (running) return;
-  running = true;
+  const st = schedulerState();
+  if (st.running) {
+    if (!st.startedAt || Date.now() - st.startedAt < STUCK_MS) return;
+    console.error(`[scheduler] last pass stuck on "${st.step}" for ${Math.round((Date.now() - st.startedAt) / 60e3)} min: starting a new one`);
+    st.stuckResets++;
+  }
+  st.running = true;
+  const mine = (st.startedAt = Date.now());
+  const step = async (name: string, fn: () => Promise<unknown>) => {
+    st.step = name;
+    await fn().catch((e) => {
+      st.lastError = `${name}: ${e instanceof Error ? e.message : String(e)}`;
+      console.error(`[scheduler] ${name}`, e);
+    });
+  };
   try {
-    // Saved copies of client videos go first, a few per tick: there are few of them, and a large
-    // profile backlog would otherwise use up the hourly cap before they ever get a turn.
-    await saveMissingVideoFiles().catch((e) => console.error('[video files]', e));
-    await saveMissingCovers().catch((e) => console.error('[covers]', e));
-    await scheduleDue();
-    await processQueue();
-  } catch (e) {
-    console.error('[scheduler]', e);
+    await step('cleaning up stuck jobs', () => failStaleJobs());
+    // What a person asked for (Refresh stats, Refresh data, new affiliates) goes first.
+    await step('running requested refreshes', () => processQueue(config.refreshBatchSize, { priority: true }));
+    // Saved copies of client videos next, a few per pass, ahead of the background profile schedule.
+    await step('saving client videos', () => saveMissingVideoFiles());
+    await step('saving covers', () => saveMissingCovers());
+    await step('scheduling profile refreshes', () => scheduleDue());
+    await step('running queued jobs', () => processQueue());
   } finally {
-    running = false;
+    // A pass that was given up on as stuck must not clear the flag of the pass that replaced it.
+    if (st.startedAt === mine) {
+      st.running = false;
+      st.step = 'idle';
+      st.lastFinishedAt = Date.now();
+    }
   }
 }
 

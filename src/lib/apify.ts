@@ -52,8 +52,8 @@ export class LimitError extends Error {}
  * 'download' (saving client videos) and 'stats' (a person asked to refresh a client's or campaign's
  * video stats) skip the hourly cap and don't count toward it. The monthly cap covers everything.
  */
-export async function checkLimits(kind: 'lookup' | 'download' | 'stats' = 'lookup') {
-  if (!config.apifyToken) throw new LimitError('TikTok lookups are off: no Apify token is set.');
+/** Scraper runs counted against the caps: lookups in the last hour, and all runs this month (UTC). */
+export async function usage() {
   const hourAgo = new Date(Date.now() - 3600e3);
   const monthStart = new Date();
   monthStart.setUTCDate(1);
@@ -62,6 +62,12 @@ export async function checkLimits(kind: 'lookup' | 'download' | 'stats' = 'looku
     prisma.refreshJob.count({ where: { usedActor: true, startedAt: { gte: hourAgo }, NOT: { trigger: { in: ['download', 'stats'] } } } }),
     prisma.refreshJob.count({ where: { usedActor: true, startedAt: { gte: monthStart } } }),
   ]);
+  return { hour, month, hourCap: config.maxRunsPerHour, monthCap: config.monthlyRunCap };
+}
+
+export async function checkLimits(kind: 'lookup' | 'download' | 'stats' = 'lookup') {
+  if (!config.apifyToken) throw new LimitError('TikTok lookups are off: no Apify token is set.');
+  const { hour, month } = await usage();
   if (kind === 'lookup' && hour >= config.maxRunsPerHour) throw new LimitError('Hourly lookup limit reached. Try again later.');
   if (month >= config.monthlyRunCap) throw new LimitError('Monthly lookup limit reached. An admin can raise APIFY_MONTHLY_RUN_CAP.');
 }
