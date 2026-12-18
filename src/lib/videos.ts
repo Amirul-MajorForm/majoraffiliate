@@ -184,6 +184,7 @@ export async function enrichVideo(id: string, resolver: Resolver = resolveShortL
         state: 'OK',
         error: null,
         coverUrl: o.data.thumbnail_url ?? v.coverUrl,
+        coverAttempts: o.data.thumbnail_url ? 0 : undefined,
         caption: o.data.title ?? v.caption,
         authorHandle: o.data.author_unique_id?.toLowerCase() ?? v.authorHandle,
         canonicalUrl: o.data.author_unique_id && v.videoId ? canonicalVideoUrl(o.data.author_unique_id.toLowerCase(), v.videoId) : v.canonicalUrl,

@@ -21,6 +21,7 @@ export const DELETE = handle<Ctx>(async (req, ctx) => {
   if (!v) throw new HttpError(404, 'Video not found.');
   await prisma.trackedVideo.delete({ where: { id } });
   await removeVideoFile(v.fileKey);
+  await removeVideoFile(v.coverKey);
   await prisma.auditLog.create({ data: { userId: user.id, action: 'video.delete', entity: 'video', entityId: id, detail: { url: v.url } } });
   return json({ ok: true });
 });

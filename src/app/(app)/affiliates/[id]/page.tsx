@@ -1,3 +1,4 @@
+import { coverSrc } from '@/lib/covers';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -56,7 +57,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const campaigns = await prisma.campaign.findMany({ orderBy: [{ client: { name: 'asc' } }, { name: 'asc' }], select: { id: true, name: true, client: { select: { name: true } } } });
 
   const tracked: VideoItem[] = a.videos.map((v) => ({
-    id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: v.coverUrl, caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
+    id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: coverSrc(v), caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
     views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
     context: v.campaign ? `${v.campaign.client.name} · ${v.campaign.name}` : 'No campaign', authorHandle: v.authorHandle ?? a.handle, tracked: true,
     file: fileStatus(v), fileError: v.fileKey ? null : v.fileError,

@@ -5,6 +5,7 @@ import { enrichVideo } from './videos';
 import { checkLimits, LimitError, postsInput, runActor } from './apify';
 import { HttpError } from './api';
 import { saveMissingVideoFiles } from './video-files';
+import { saveMissingCovers } from './covers';
 import { actorPostUrl } from './tiktok';
 
 export async function enqueueProfileRefresh(affiliateId: string, trigger: 'manual' | 'schedule' | 'add' | 'import', userId?: string) {
@@ -38,7 +39,7 @@ export async function processQueue(max = config.refreshBatchSize) {
           const exists = await prisma.trackedVideo.findUnique({ where: { id }, select: { id: true } });
           if (exists) await enrichVideo(id);
         }
-        await refreshVideoMetrics(job.videoIds).catch(() => undefined);
+        await refreshVideoMetrics(job.videoIds, job.trigger === 'stats' ? 'stats' : 'metrics').catch(() => undefined);
         await prisma.refreshJob.update({ where: { id: job.id }, data: { status: 'DONE', finishedAt: new Date() } });
       } else {
         await prisma.refreshJob.update({ where: { id: job.id }, data: { status: 'SKIPPED', finishedAt: new Date() } });
@@ -51,18 +52,18 @@ export async function processQueue(max = config.refreshBatchSize) {
 }
 
 /** Views and likes for tracked videos come from the actor (oEmbed has no counts). One run per batch. */
-export async function refreshVideoMetrics(ids: string[]) {
+export async function refreshVideoMetrics(ids: string[], trigger: 'metrics' | 'stats' = 'metrics') {
   if (!config.apifyToken || !ids.length) return;
   const found = await prisma.trackedVideo.findMany({ where: { id: { in: ids }, state: 'OK', canonicalUrl: { not: null } }, include: { affiliate: { select: { handle: true } } } });
   const urls = found.map(actorPostUrl).filter((u): u is string => !!u);
   if (!urls.length) return;
   try {
-    await checkLimits();
+    await checkLimits(trigger === 'stats' ? 'stats' : 'lookup');
   } catch (e) {
     if (e instanceof LimitError) return;
     throw e;
   }
-  const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger: 'metrics', usedActor: true, startedAt: new Date(), videoIds: ids } });
+  const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger, usedActor: true, startedAt: new Date(), videoIds: ids } });
   try {
     const items = await runActor(postsInput(urls));
     for (const it of items) {
@@ -76,6 +77,7 @@ export async function refreshVideoMetrics(ids: string[]) {
           shares: it.shareCount ?? undefined,
           postedAt: it.createTimeISO ? new Date(it.createTimeISO) : undefined,
           coverUrl: it.videoMeta?.coverUrl ?? undefined,
+          coverAttempts: it.videoMeta?.coverUrl ? 0 : undefined, // a fresh link: try saving it again
           metricsAt: new Date(),
         },
       });
@@ -117,6 +119,7 @@ export async function tick() {
     // Saved copies of client videos go first, a few per tick: there are few of them, and a large
     // profile backlog would otherwise use up the hourly cap before they ever get a turn.
     await saveMissingVideoFiles().catch((e) => console.error('[video files]', e));
+    await saveMissingCovers().catch((e) => console.error('[covers]', e));
     await scheduleDue();
     await processQueue();
   } catch (e) {

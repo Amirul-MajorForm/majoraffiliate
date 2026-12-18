@@ -344,6 +344,9 @@ model TrackedVideo {
   fileStoredAt  DateTime?
   fileError     String?
   fileAttempts  Int         @default(0)
+  // Saved cover image in our bucket, so covers don't vanish when TikTok's signed links expire.
+  coverKey      String?
+  coverAttempts Int         @default(0)
   addedById     String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt

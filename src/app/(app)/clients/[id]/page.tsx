@@ -1,3 +1,5 @@
+import { coverSrc } from '@/lib/covers';
+import { RefreshStats } from '@/components/RefreshStats';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -6,7 +8,7 @@ import { pageUser } from '@/lib/session';
 import { PageHeader } from '@/components/Shell';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
-import { compact } from '@/lib/format';
+import { compact, latest } from '@/lib/format';
 import { NewCampaign } from '../ClientForms';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -43,7 +45,7 @@ export default async function ClientPage({ params, searchParams }: Props) {
   const videos: VideoItem[] = shown.map((v) => {
     const who = v.affiliate ? `@${v.affiliate.handle}` : v.authorHandle ? `@${v.authorHandle}` : null;
     return {
-      id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: v.coverUrl, caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
+      id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: coverSrc(v), caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
       views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
       context: [who, v.campaign?.name].filter(Boolean).join(' · ') || null, authorHandle: v.affiliate?.handle ?? v.authorHandle, tracked: true,
       file: fileStatus(v), fileError: v.fileKey ? null : v.fileError,
@@ -60,6 +62,7 @@ export default async function ClientPage({ params, searchParams }: Props) {
         crumbs={<Link href="/clients">Clients</Link>}
         sub={`${client.campaigns.length} campaign${client.campaigns.length === 1 ? '' : 's'} · ${all.length} video${all.length === 1 ? '' : 's'}`}
       >
+        <RefreshStats clientId={client.id} statsAt={latest(all)} />
         <Link className="btn" href={`/affiliates?client=${client.id}&view=list`}>Creators</Link>
         <NewCampaign clientId={client.id} clientName={client.name} />
       </PageHeader>

@@ -49,7 +49,7 @@ Also run `npm run lint` (type check) and `npm run build` before shipping.
 | `REFRESH_BATCH_SIZE` | no (5) | Jobs processed per minute. |
 | `MANUAL_REFRESH_COOLDOWN_MINUTES` | no (30) | Wait time between manual refreshes of the same profile. |
 | `ANTHROPIC_API_KEY` | for screenshot upload | Server-side only. Lets **Add affiliate** read the @handle from profile screenshots with Claude (about 1 to 2 US cents per screenshot). Screenshots are sent to Anthropic to be read and are not stored by the app. Without it, the upload box shows as off and handles are typed in. |
-| `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for saved videos | An S3-compatible bucket (Railway Buckets, Cloudflare R2, AWS S3) for saved copies of client videos. Without them, videos play through TikTok's player only. |
+| `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for saved videos | An S3-compatible bucket (Railway Buckets, Cloudflare R2, AWS S3) for saved copies of client videos and their cover images (TikTok's own cover links expire; saved covers don't). Without them, videos play through TikTok's player only. |
 | `S3_FORCE_PATH_STYLE` | no (false) | Set `true` if the bucket needs path-style addresses (uploads fail with a bucket-not-found or DNS error). |
 | `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details stay hidden. |
 | `CRON_SECRET` | no | At least 16 characters. Turns on `POST /api/cron/refresh` (header `x-cron-secret`) for an external scheduler. |

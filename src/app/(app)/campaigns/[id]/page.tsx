@@ -1,3 +1,5 @@
+import { coverSrc } from '@/lib/covers';
+import { RefreshStats } from '@/components/RefreshStats';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -9,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { ApprovalPill } from '@/components/Pill';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
-import { compact, date, pct, STATUS_LABEL, DASH } from '@/lib/format';
+import { compact, date, latest, pct, STATUS_LABEL, DASH } from '@/lib/format';
 import { EngagementRowActions } from '../../affiliates/[id]/ProfileClient';
 import { CampaignTools, RowVideoLinks } from './CampaignTools';
 
@@ -46,7 +48,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const videos: VideoItem[] = c.videos
     .filter((v) => (!status && !product) || (v.affiliateId && shownAffiliates.has(v.affiliateId)))
     .map((v) => ({
-      id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: v.coverUrl, caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
+      id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: coverSrc(v), caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
       views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
       context: v.affiliate ? `@${v.affiliate.handle}` : v.authorHandle ? `@${v.authorHandle} (not in directory)` : null, authorHandle: v.affiliate?.handle ?? v.authorHandle, tracked: true,
       file: fileStatus(v), fileError: v.fileKey ? null : v.fileError,
@@ -62,6 +64,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={c.name} crumbs={<><Link href="/campaigns">Campaigns</Link> / <Link href={`/clients/${c.clientId}`}>{c.client.name}</Link></>} sub={`${c.startDate ? `${date(c.startDate)}${c.endDate ? ` to ${date(c.endDate)}` : ''} · ` : ''}${c.engagements.length} creators · ${c.videos.length} videos`}>
+        <RefreshStats campaignId={c.id} statsAt={latest(c.videos)} />
         <Link className="btn" href={`/affiliates?campaign=${c.id}&view=list&bl=include`}>Open in directory</Link>
       </PageHeader>
       <div className="page">

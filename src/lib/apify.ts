@@ -48,14 +48,18 @@ export class LimitError extends Error {}
  * Throw a LimitError when a cap is reached. Saving client videos ('download') does not count toward
  * or wait for the hourly cap, so profile lookups never pause behind it; the monthly cap covers both.
  */
-export async function checkLimits(kind: 'lookup' | 'download' = 'lookup') {
+/**
+ * 'download' (saving client videos) and 'stats' (a person asked to refresh a client's or campaign's
+ * video stats) skip the hourly cap and don't count toward it. The monthly cap covers everything.
+ */
+export async function checkLimits(kind: 'lookup' | 'download' | 'stats' = 'lookup') {
   if (!config.apifyToken) throw new LimitError('TikTok lookups are off: no Apify token is set.');
   const hourAgo = new Date(Date.now() - 3600e3);
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
   const [hour, month] = await Promise.all([
-    prisma.refreshJob.count({ where: { usedActor: true, startedAt: { gte: hourAgo }, NOT: { trigger: 'download' } } }),
+    prisma.refreshJob.count({ where: { usedActor: true, startedAt: { gte: hourAgo }, NOT: { trigger: { in: ['download', 'stats'] } } } }),
     prisma.refreshJob.count({ where: { usedActor: true, startedAt: { gte: monthStart } } }),
   ]);
   if (kind === 'lookup' && hour >= config.maxRunsPerHour) throw new LimitError('Hourly lookup limit reached. Try again later.');

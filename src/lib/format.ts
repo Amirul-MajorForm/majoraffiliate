@@ -75,3 +75,9 @@ export function statusTone(s: string): string {
       return 'neutral';
   }
 }
+
+/** When the newest video stats were fetched, for "Stats from …" labels. null when none have stats yet. */
+export function latest(videos: { metricsAt: Date | null }[]): string | null {
+  const t = Math.max(0, ...videos.map((v) => v.metricsAt?.getTime() ?? 0));
+  return t ? dateTime(new Date(t)) : null;
+}
