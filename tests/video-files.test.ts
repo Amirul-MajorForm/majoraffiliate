@@ -84,6 +84,16 @@ afterEach(() => {
 });
 
 describe('saved copies of client videos', () => {
+  it('marks a deleted or private video as unavailable instead of retrying it', async () => {
+    const v = await clientVideo();
+    stubFetch({ items: [dl('111', null, { status: 'unavailable', error: 'The post does not exist, or it is private or deleted.' })] });
+    await saveMissingVideoFiles();
+    const after = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } });
+    expect(after.state).toBe('UNAVAILABLE');
+    expect(after.fileAttempts).toBe(MAX_FILE_ATTEMPTS);
+    expect(after.error).toMatch(/private or deleted/);
+  });
+
   it('downloads a client video into the bucket', async () => {
     const v = await clientVideo();
     stubFetch({ items: [dl('111', MEDIA)] });

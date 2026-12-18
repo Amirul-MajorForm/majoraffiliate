@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/db';
 import { setStoreForTests, type Store } from '@/lib/storage';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { saveMissingCovers, coverSrc, isCoverHost, MAX_COVER_ATTEMPTS } from '@/lib/covers';
-import { checkLimits } from '@/lib/apify';
+import { checkLimits, runActor } from '@/lib/apify';
 import { GET as coverGET } from '@/app/api/videos/[id]/cover/route';
 import { POST as refreshPOST } from '@/app/api/videos/refresh-stats/route';
 import { resetDb, makeUser, makeAffiliate, req } from './helpers';
@@ -12,8 +14,9 @@ class FakeStore implements Store {
   async put(key: string, body: ReadableStream<Uint8Array> | Uint8Array, type: string) {
     this.files.set(key, { bytes: body as Uint8Array, type });
   }
+  localFiles = new Map<string, string>();
   async signedUrl(key: string) {
-    return `https://bucket.example.test/${key}?sig=1`;
+    return this.localFiles.get(key) ?? `https://bucket.example.test/${key}?sig=1`;
   }
   async remove(key: string) {
     this.files.delete(key);
@@ -82,6 +85,65 @@ describe('saved covers', () => {
     vi.stubGlobal('fetch', async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }));
     expect(await saveMissingCovers()).toEqual({ saved: 0, failed: 1 });
     expect(store.files.size).toBe(0);
+  });
+});
+
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+describe('covers from saved videos', () => {
+  it.skipIf(!hasFfmpeg)('takes a frame from the saved copy when TikTok gives no cover', async () => {
+    const { videos } = await campaignWith(1, { fileKey: 'videos/900.mp4' });
+    store.localFiles.set('videos/900.mp4', path.resolve('tests/fixtures/tiny.mp4'));
+    expect(await saveMissingCovers()).toEqual({ saved: 1, failed: 0 });
+    const v = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: videos[0].id } });
+    expect(v.coverKey).toBe('covers/900.jpg');
+    const img = store.files.get('covers/900.jpg')!;
+    expect(img.type).toBe('image/jpeg');
+    expect([img.bytes[0], img.bytes[1]]).toEqual([0xff, 0xd8]); // a JPEG
+  });
+
+  it.skipIf(!hasFfmpeg)('uses a frame once the TikTok link has failed, and stops after a few tries', async () => {
+    const { videos } = await campaignWith(1, { fileKey: 'videos/900.mp4', coverUrl: COVER, coverAttempts: MAX_COVER_ATTEMPTS });
+    store.localFiles.set('videos/900.mp4', path.resolve('tests/fixtures/missing.mp4'));
+    for (let i = 0; i < 5; i++) await saveMissingCovers();
+    const v = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: videos[0].id } });
+    expect(v.coverKey).toBeNull();
+    expect(v.coverAttempts).toBe(MAX_COVER_ATTEMPTS * 2);
+  });
+});
+
+describe('scraper runs', () => {
+  function stubRun(status: string, items: unknown[]) {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (input: string) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('/acts/')) return Response.json({ data: { id: 'run1', status: 'RUNNING', defaultDatasetId: 'ds1' } });
+      if (url.includes('/actor-runs/run1')) return Response.json({ data: { id: 'run1', status, defaultDatasetId: 'ds1' } });
+      if (url.includes('/datasets/ds1/items')) return Response.json(items);
+      return new Response('unexpected', { status: 500 });
+    });
+    return urls;
+  }
+
+  it('keeps what a timed-out run collected', async () => {
+    process.env.APIFY_TOKEN = 'test-token';
+    const urls = stubRun('TIMED-OUT', [{ id: '1' }, { id: '2' }]);
+    expect(await runActor({ postURLs: ['a', 'b', 'c'] })).toHaveLength(2);
+    expect(urls[0]).toContain('clockworks~tiktok-scraper/runs?timeout=120');
+  });
+
+  it('fails when a run ends with nothing', async () => {
+    process.env.APIFY_TOKEN = 'test-token';
+    stubRun('FAILED', []);
+    await expect(runActor({ postURLs: ['a'] })).rejects.toThrow(/FAILED with no results/);
   });
 });
 

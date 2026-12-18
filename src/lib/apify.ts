@@ -66,11 +66,30 @@ export async function checkLimits(kind: 'lookup' | 'download' | 'stats' = 'looku
   if (month >= config.monthlyRunCap) throw new LimitError('Monthly lookup limit reached. An admin can raise APIFY_MONTHLY_RUN_CAP.');
 }
 
-export async function runActor(input: Record<string, unknown>, timeoutSecs = 120): Promise<ApifyItem[]> {
-  const url = `https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items?timeout=${timeoutSecs}&clean=true`;
+const DONE = new Set(['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED']);
+
+async function apifyJson(url: string, init: RequestInit = {}, waitSecs = 0): Promise<unknown> {
   const res = await fetch(url, {
+    ...init,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apifyToken}`, ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout((waitSecs + 30) * 1000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Apify returned ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
+  }
+  return res.json();
+}
+
+/**
+ * Start a scraper run, wait for it, and return its results. A run that times out still returns
+ * what it collected: one post TikTok won't serve can keep the actor retrying until the timeout,
+ * and the other posts in the batch (already paid for) shouldn't be thrown away because of it.
+ */
+export async function runActor(input: Record<string, unknown>, timeoutSecs = 120): Promise<ApifyItem[]> {
+  type Run = { data?: { id?: string; status?: string; defaultDatasetId?: string } };
+  let run = (await apifyJson(`https://api.apify.com/v2/acts/${ACTOR}/runs?timeout=${timeoutSecs}&waitForFinish=60`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apifyToken}` },
     body: JSON.stringify({
       shouldDownloadVideos: false,
       shouldDownloadCovers: false,
@@ -80,14 +99,22 @@ export async function runActor(input: Record<string, unknown>, timeoutSecs = 120
       commentsPerPost: 0,
       ...input,
     }),
-    signal: AbortSignal.timeout((timeoutSecs + 20) * 1000),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Apify returned ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
+  }, 60)) as Run;
+  const id = run.data?.id;
+  if (!id) throw new Error('Apify did not start the run.');
+  const deadline = Date.now() + (timeoutSecs + 90) * 1000;
+  while (!DONE.has(run.data?.status ?? '') && Date.now() < deadline) {
+    run = (await apifyJson(`https://api.apify.com/v2/actor-runs/${id}?waitForFinish=60`, {}, 60)) as Run;
   }
-  const data = await res.json();
-  return Array.isArray(data) ? (data as ApifyItem[]) : [];
+  const status = run.data?.status ?? 'UNKNOWN';
+  const dataset = run.data?.defaultDatasetId;
+  const items = dataset ? await apifyJson(`https://api.apify.com/v2/datasets/${dataset}/items?clean=true`) : [];
+  const list = Array.isArray(items) ? (items as ApifyItem[]) : [];
+  if (status !== 'SUCCEEDED') {
+    console.log(`[apify] run ${id} ended ${status} with ${list.length} result${list.length === 1 ? '' : 's'}`);
+    if (!list.length) throw new Error(`Apify run ${id} ended ${status} with no results.`);
+  }
+  return list;
 }
 
 // Video files come from a separate actor, epctex/tiktok-video-downloader: unlike the scraper above

@@ -1,0 +1,4 @@
+# ffmpeg takes a cover frame from saved client videos when TikTok gives no cover image.
+# "..." keeps Nixpacks' default packages (Node and friends).
+[phases.setup]
+nixPkgs = ["...", "ffmpeg"]

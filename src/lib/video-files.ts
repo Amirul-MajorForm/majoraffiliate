@@ -98,6 +98,14 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
   for (const v of videos) {
     const it = byId.get(v.videoId!);
     const url = it?.downloadUrl?.startsWith('https://') ? it.downloadUrl : null;
+    if (it?.status === 'unavailable') {
+      // TikTok says the post is gone (deleted, private or never existed): show it as unavailable, keep the record.
+      failed++;
+      const error = it.error || 'The post does not exist, or it is private or deleted.';
+      log(`video ${v.videoId} is unavailable: ${error}`);
+      await prisma.trackedVideo.update({ where: { id: v.id }, data: { state: 'UNAVAILABLE', error, fileAttempts: MAX_FILE_ATTEMPTS, fileError: error } });
+      continue;
+    }
     try {
       if (!it) throw new Error('The downloader did not return this video. It may be private or removed.');
       if (!url) throw new Error(it.error ? `The downloader could not get this video: ${it.error}` : 'No video file came back for this post.');
