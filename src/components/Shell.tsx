@@ -22,14 +22,15 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
   const work: Nav[] = [
     { href: '/affiliates', label: 'Affiliates', icon: 'users', count: counts.affiliates },
     { href: '/add', label: 'Add affiliate or videos', icon: 'plus' },
-    { href: '/clients', label: 'Clients & campaigns', icon: 'briefcase' },
+    { href: '/clients', label: 'Clients', icon: 'briefcase' },
+    { href: '/campaigns', label: 'Campaigns', icon: 'flag' },
     { href: '/blacklist', label: 'Blacklist', icon: 'ban', count: counts.blacklist },
   ];
   const admin: Nav[] = [
     { href: '/admin/imports', label: 'Workbook import', icon: 'upload' },
     { href: '/admin/users', label: 'Team & access', icon: 'shield' },
   ];
-  const active = (href: string) => path === href || path.startsWith(href + '/') || (href === '/clients' && path.startsWith('/campaigns'));
+  const active = (href: string) => path === href || path.startsWith(href + '/');
 
   function toggleTheme() {
     const next = !dark;

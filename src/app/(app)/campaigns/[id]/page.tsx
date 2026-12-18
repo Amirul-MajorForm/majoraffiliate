@@ -11,7 +11,7 @@ import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
 import { compact, date, pct, STATUS_LABEL, DASH } from '@/lib/format';
 import { EngagementRowActions } from '../../affiliates/[id]/ProfileClient';
-import { CampaignTools } from './CampaignTools';
+import { CampaignTools, RowVideoLinks } from './CampaignTools';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -61,7 +61,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={c.name} crumbs={<><Link href="/clients">Clients</Link> / <Link href={`/clients#client-${c.clientId}`}>{c.client.name}</Link></>} sub={`${c.startDate ? `${date(c.startDate)}${c.endDate ? ` to ${date(c.endDate)}` : ''} · ` : ''}${c.engagements.length} creators · ${c.videos.length} videos`}>
+      <PageHeader title={c.name} crumbs={<><Link href="/campaigns">Campaigns</Link> / <Link href={`/campaigns?client=${c.clientId}`}>{c.client.name}</Link></>} sub={`${c.startDate ? `${date(c.startDate)}${c.endDate ? ` to ${date(c.endDate)}` : ''} · ` : ''}${c.engagements.length} creators · ${c.videos.length} videos`}>
         <Link className="btn" href={`/affiliates?campaign=${c.id}&view=list&bl=include`}>Open in directory</Link>
       </PageHeader>
       <div className="page">
@@ -99,7 +99,12 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                   <td className="num">{pct(e.affiliate.engagementRate)}</td>
                   <td className="wrapcell">{e.products.map((p) => p.product.name).join(', ') || DASH}</td>
                   <td>{e.approval ? <ApprovalPill approval={e.approval} /> : DASH}</td>
-                  <td className="num">{e._count.videos}</td>
+                  <td className="num">
+                    <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                      {e._count.videos}
+                      <RowVideoLinks campaignId={c.id} affiliateId={e.affiliate.id} handle={e.affiliate.handle} blacklisted={e.affiliate.isBlacklisted ? { reason: e.affiliate.blacklistReason } : null} />
+                    </span>
+                  </td>
                   <td className="wrapcell small" title={e.notes ?? undefined}>{e.notes ? (e.notes.length > 80 ? `${e.notes.slice(0, 80)}…` : e.notes) : DASH}</td>
                   <td><EngagementRowActions id={e.id} status={e.status} /></td>
                 </tr>

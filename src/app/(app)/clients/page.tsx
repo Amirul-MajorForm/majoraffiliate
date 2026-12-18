@@ -6,57 +6,62 @@ import { PageHeader } from '@/components/Shell';
 import { date, DASH } from '@/lib/format';
 import { NewClient, NewCampaign } from './ClientForms';
 
-export const metadata: Metadata = { title: 'Clients & campaigns' };
+export const metadata: Metadata = { title: 'Clients' };
 
 export default async function ClientsPage() {
   await pageUser();
   const clients = await prisma.client.findMany({
     orderBy: { name: 'asc' },
     include: {
-      campaigns: { orderBy: [{ startDate: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }], include: { _count: { select: { engagements: true, videos: true } }, engagements: { select: { status: true } } } },
-      _count: { select: { recruitments: true, products: true } },
+      campaigns: {
+        orderBy: [{ startDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+        select: { id: true, name: true, startDate: true, _count: { select: { videos: true } }, engagements: { select: { affiliateId: true, status: true } } },
+      },
+      _count: { select: { products: true } },
     },
   });
   return (
     <>
-      <PageHeader title="Clients & campaigns" sub={`${clients.length} client${clients.length === 1 ? '' : 's'}`}>
+      <PageHeader title="Clients" sub={`${clients.length} client${clients.length === 1 ? '' : 's'}`}>
         <NewClient />
       </PageHeader>
       <div className="page">
-        {clients.length === 0 ? <div className="card empty">No clients yet. Add one, or import a workbook.</div> : null}
-        {clients.map((c) => (
-          <section key={c.id} id={`client-${c.id}`} className="card">
-            <div className="row wrap pad" style={{ borderBottom: '1px solid var(--border)' }}>
-              <div className="grow">
-                <h2 style={{ fontSize: 16 }}>{c.name}</h2>
-                <div className="small muted">{c.campaigns.length} campaigns · {c._count.products} products · {c._count.recruitments} recruitment answers</div>
-              </div>
-              <Link className="btn" href={`/affiliates?client=${c.id}&view=list`}>Creators for {c.name}</Link>
-              <NewCampaign clientId={c.id} clientName={c.name} />
-            </div>
-            <div className="table-wrap">
-              <table className="t">
-                <thead><tr><th>Campaign</th><th>Dates</th><th className="num">Creators</th><th className="num">Posted</th><th className="num">Pending</th><th className="num">Videos</th></tr></thead>
-                <tbody>
-                  {c.campaigns.length ? c.campaigns.map((k) => {
-                    const posted = k.engagements.filter((e) => e.status === 'CONTENT_POSTED').length;
-                    const pending = k.engagements.filter((e) => e.status === 'PENDING_CONTENT' || e.status === 'CONTACTED').length;
-                    return (
-                      <tr key={k.id}>
-                        <td><Link href={`/campaigns/${k.id}`} style={{ fontWeight: 600 }}>{k.name}</Link></td>
-                        <td>{k.startDate ? `${date(k.startDate)}${k.endDate ? ` to ${date(k.endDate)}` : ''}` : DASH}</td>
-                        <td className="num">{k._count.engagements}</td>
-                        <td className="num">{posted}</td>
-                        <td className="num">{pending}</td>
-                        <td className="num">{k._count.videos}</td>
-                      </tr>
-                    );
-                  }) : <tr><td colSpan={6} className="muted">No campaigns yet.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))}
+        <section className="card table-wrap">
+          <table className="t">
+            <thead>
+              <tr><th>Client</th><th className="num">Campaigns</th><th>Latest campaign</th><th className="num">Creators</th><th className="num">Content posted</th><th className="num">Videos</th><th className="num">Products</th><th></th></tr>
+            </thead>
+            <tbody>
+              {clients.length ? clients.map((c) => {
+                const creators = new Set(c.campaigns.flatMap((k) => k.engagements.map((e) => e.affiliateId)));
+                const posted = new Set(c.campaigns.flatMap((k) => k.engagements.filter((e) => e.status === 'CONTENT_POSTED').map((e) => e.affiliateId)));
+                const videos = c.campaigns.reduce((n, k) => n + k._count.videos, 0);
+                const latest = c.campaigns[0];
+                return (
+                  <tr key={c.id} id={`client-${c.id}`}>
+                    <td><Link href={`/campaigns?client=${c.id}`} style={{ fontWeight: 600 }}>{c.name}</Link></td>
+                    <td className="num">{c.campaigns.length}</td>
+                    <td>{latest ? <><Link href={`/campaigns/${latest.id}`}>{latest.name}</Link>{latest.startDate ? <span className="muted small"> · {date(latest.startDate)}</span> : null}</> : DASH}</td>
+                    <td className="num">{creators.size}</td>
+                    <td className="num">{posted.size}</td>
+                    <td className="num">{videos}</td>
+                    <td className="num">{c._count.products}</td>
+                    <td>
+                      <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                        <Link className="btn sm" href={`/campaigns?client=${c.id}`}>Campaigns</Link>
+                        <Link className="btn sm" href={`/affiliates?client=${c.id}&view=list`}>Creators</Link>
+                        <NewCampaign clientId={c.id} clientName={c.name} small />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              }) : (
+                <tr><td colSpan={8} className="muted">No clients yet. Add one, or import a workbook.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+        <p className="help" style={{ margin: 0 }}>Creators counts each creator once per client, across all of its campaigns.</p>
       </div>
     </>
   );

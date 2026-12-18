@@ -1,7 +1,11 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
-/** Modal dialog: Escape closes, focus moves in and returns on close, background click closes. */
+/**
+ * Modal dialog: Escape closes, focus moves in and returns on close, background click closes.
+ * Rendered into <body>, so a dialog opened from a table cell or a tile does not pick up its styles.
+ */
 export function Dialog({ title, onClose, children, width = 520 }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -17,7 +21,7 @@ export function Dialog({ title, onClose, children, width = 520 }: { title: React
       prev?.focus();
     };
   }, [onClose]);
-  return (
+  const node = (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} ref={ref} tabIndex={-1} style={{ maxWidth: width }}>
         <div className="dialog-head">
@@ -28,4 +32,5 @@ export function Dialog({ title, onClose, children, width = 520 }: { title: React
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? node : createPortal(node, document.body);
 }

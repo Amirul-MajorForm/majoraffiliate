@@ -5,6 +5,7 @@ import { api } from '@/components/client-fetch';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
 import { VideoLinksForm } from '@/components/VideoLinksForm';
+import { Dialog } from '@/components/Dialog';
 import { compact, date, STATUS_LABEL } from '@/lib/format';
 
 type Hit = { id: string; handle: string; displayName: string | null; avatarUrl: string | null; followers: number | null; isBlacklisted: boolean; blacklistReason: string | null; blacklistedBy: string | null; blacklistedAt: string | null };
@@ -112,5 +113,29 @@ export function CampaignTools({ campaignId, products }: { campaignId: string; pr
       ) : null}
       {err ? <div className="notice error" role="alert">{err}</div> : null}
     </section>
+  );
+}
+
+/** Add video links for one creator on this campaign, from their row. */
+export function RowVideoLinks({ campaignId, affiliateId, handle, blacklisted }: { campaignId: string; affiliateId: string; handle: string; blacklisted: { reason: string | null } | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn sm icon-btn" onClick={() => setOpen(true)} title={`Add video links for @${handle}`} aria-label={`Add video links for @${handle}`}>
+        <Icon name="plus" size={13} />
+      </button>
+      {open ? (
+        <Dialog title={`Video links for @${handle}`} onClose={() => setOpen(false)} width={620}>
+          <p className="small muted" style={{ margin: 0 }}>Paste one or more TikTok links by @{handle}. They are added to this campaign, and the creator moves to Content posted.</p>
+          <VideoLinksForm
+            affiliateId={affiliateId}
+            campaignId={campaignId}
+            blacklisted={blacklisted ? { handle, reason: blacklisted.reason } : null}
+            compactMode
+            onSaved={(n) => { if (n) setTimeout(() => setOpen(false), 1200); }}
+          />
+        </Dialog>
+      ) : null}
+    </>
   );
 }
