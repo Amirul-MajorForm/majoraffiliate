@@ -5,6 +5,7 @@ import { api } from '@/components/client-fetch';
 import { Dialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
 import { VideoLinksForm } from '@/components/VideoLinksForm';
+import { BlacklistDialog } from '@/components/BlacklistDialog';
 import { STATUS_LABEL } from '@/lib/format';
 
 export function ProfileActions({ id, handle, jobActive }: { id: string; handle: string; jobActive: boolean }) {
@@ -44,40 +45,13 @@ export function ProfileActions({ id, handle, jobActive }: { id: string; handle: 
 }
 
 export function BlacklistBox({ id, handle, isBlacklisted, askName = false }: { id: string; handle: string; isBlacklisted: boolean; askName?: boolean }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [by, setBy] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { try { setBy(localStorage.getItem('mf-name') ?? ''); } catch {} }, []);
-  async function submit() {
-    setBusy(true); setErr('');
-    try {
-      if (askName) try { localStorage.setItem('mf-name', by.trim()); } catch {}
-      await api(`/api/affiliates/${id}/blacklist`, { body: { action: isBlacklisted ? 'REMOVE' : 'ADD', reason, by: askName ? by.trim() : undefined } });
-      setOpen(false); setReason('');
-      router.refresh();
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
-  }
   return (
     <section className={`card pad ${isBlacklisted ? 'edge-bad' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <h3 style={{ fontSize: 14 }}>Blacklist</h3>
       <p className="small muted" style={{ margin: 0 }}>{isBlacklisted ? 'This creator is on the global blacklist for every client.' : 'Blacklisting hides a creator from every client and warns anyone who tries to add them to a campaign.'}</p>
       <div><button className={`btn ${isBlacklisted ? '' : 'danger'}`} onClick={() => setOpen(true)}><Icon name="ban" size={14} />{isBlacklisted ? 'Remove from blacklist' : 'Blacklist creator'}</button></div>
-      {open ? (
-        <Dialog title={isBlacklisted ? `Remove @${handle} from the blacklist?` : `Blacklist @${handle}?`} onClose={() => setOpen(false)}>
-          <p className="small" style={{ margin: 0 }}>{isBlacklisted ? 'They will show in the directory again. The history stays.' : 'They will be hidden from the directory for all clients. Your name and the date are recorded with the reason.'}</p>
-          <label className="field"><span className="lbl">Reason</span><textarea className="textarea" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={isBlacklisted ? 'Why is this being lifted?' : 'What happened? Be specific so others understand later.'} /></label>
-          {askName ? <label className="field"><span className="lbl">Your name</span><input className="input" value={by} onChange={(e) => setBy(e.target.value)} placeholder="Recorded with the decision" /></label> : null}
-          {err ? <div className="notice error" role="alert">{err}</div> : null}
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
-            <button className={`btn ${isBlacklisted ? 'pri' : 'danger-fill'}`} onClick={submit} disabled={busy || reason.trim().length < 3 || (askName && !by.trim())}>{busy ? 'Saving…' : isBlacklisted ? 'Remove from blacklist' : 'Blacklist'}</button>
-          </div>
-        </Dialog>
-      ) : null}
+      {open ? <BlacklistDialog id={id} handle={handle} isBlacklisted={isBlacklisted} askName={askName} onClose={() => setOpen(false)} /> : null}
     </section>
   );
 }

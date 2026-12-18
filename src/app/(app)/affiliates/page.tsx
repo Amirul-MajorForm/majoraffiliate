@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
 import { pageUser } from '@/lib/session';
+import { OPEN_USER } from '@/lib/auth';
 import { affiliateOrder, affiliateWhere, filtersToQuery, parseFilters, type Filters } from '@/lib/directory';
 import { PageHeader } from '@/components/Shell';
 import { Icon } from '@/components/Icon';
@@ -11,16 +12,21 @@ import { DataPill, StatusPill } from '@/components/Pill';
 import { FilterBar } from './FilterBar';
 import { ScrollKeeper } from './ScrollKeeper';
 import { RefreshNeeded } from './RefreshNeeded';
+import { CapabilitySelect, TileBlacklist } from './TileControls';
 import { NEEDS_LOOKUP } from '@/lib/affiliates';
 import { config } from '@/lib/config';
 import { ago, compact, pct, DASH } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Affiliates' };
 
+/** Engagement statuses that count as having worked with a client. */
+const WORKED = new Set(['PENDING_CONTENT', 'CONTENT_POSTED']);
+
 const ER_LABEL = 'Avg. engagement / followers (last 12 videos)';
 
 export default async function AffiliatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await pageUser();
+  const user = await pageUser();
+  const askName = user.id === OPEN_USER.id;
   const sp = await searchParams;
   const f = parseFilters(sp);
   const where = affiliateWhere(f);
@@ -33,7 +39,8 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
         id: true, handle: true, displayName: true, avatarUrl: true, followers: true, engagementRate: true, engagementSample: true, avgViews: true,
         canLivestream: true, canVideo: true, isBlacklisted: true, blacklistReason: true, enrichmentStatus: true, lastActivityAt: true, lastRefreshedAt: true,
         _count: { select: { videos: true, engagements: true } },
-        engagements: { orderBy: { updatedAt: 'desc' }, take: 1, select: { status: true, campaign: { select: { name: true, client: { select: { name: true } } } } } },
+        engagements: { orderBy: { updatedAt: 'desc' }, select: { status: true, campaign: { select: { name: true, client: { select: { name: true } } } } } },
+        videos: { where: { campaignId: { not: null } }, distinct: ['campaignId'], select: { campaign: { select: { client: { select: { name: true } } } } } },
       },
     }),
     prisma.affiliate.count({ where }),
@@ -54,6 +61,13 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
         <Link href={q({ sort: key, dir })} scroll={false}>{label}{on ? (f.dir === 'asc' ? ' ↑' : ' ↓') : ''}</Link>
       </th>
     );
+  };
+  // Clients a creator has made content for: a tracked video, or a campaign at pending content or posted.
+  const workedWith = (a: (typeof rows)[number]) => {
+    const names = new Set<string>();
+    for (const v of a.videos) if (v.campaign) names.add(v.campaign.client.name);
+    for (const e of a.engagements) if (WORKED.has(e.status)) names.add(e.campaign.client.name);
+    return [...names].sort((x, y) => x.localeCompare(y));
   };
   const engLine = (a: (typeof rows)[number]) => {
     const e = a.engagements[0];
@@ -83,11 +97,11 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
         ) : f.view === 'gallery' ? (
           <div className="grid-cards">
             {rows.map((a) => (
-              <Link key={a.id} href={`/affiliates/${a.id}`} className={`acard${a.isBlacklisted ? ' bl' : ''}`}>
+              <div key={a.id} className={`acard${a.isBlacklisted ? ' bl' : ''}`}>
                 <div className="row" style={{ gap: 10 }}>
                   <Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={44} />
-                  <div className="grow">
-                    <div className="ellipsis" style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>@{a.handle}</div>
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <Link href={`/affiliates/${a.id}`} className="acard-link ellipsis" style={{ display: 'block', fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>@{a.handle}</Link>
                     <div className="ellipsis muted small">{a.displayName || DASH}</div>
                   </div>
                 </div>
@@ -97,17 +111,26 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
                   <div className="grow" title={ER_LABEL}><div className="lbl">Eng. rate</div><div className="kpi-sm">{pct(a.engagementRate)}</div></div>
                 </div>
                 <div className="row wrap" style={{ gap: 5 }}>
-                  <Caps live={a.canLivestream} video={a.canVideo} />
+                  <CapabilitySelect id={a.id} handle={a.handle} live={a.canLivestream} video={a.canVideo} />
                   {a.enrichmentStatus !== 'OK' ? <DataPill status={a.enrichmentStatus} /> : null}
+                  <span style={{ marginLeft: 'auto' }}><TileBlacklist id={a.id} handle={a.handle} isBlacklisted={a.isBlacklisted} askName={askName} /></span>
+                </div>
+                <div className="acard-clients">
+                  <span className="lbl">Clients worked with</span>
+                  {workedWith(a).length ? (
+                    <span className="row wrap" style={{ gap: 4 }}>{workedWith(a).map((n) => <span key={n} className="client-chip">{n}</span>)}</span>
+                  ) : (
+                    <span className="muted small">None yet</span>
+                  )}
                 </div>
                 <div className="acard-foot">
                   {a.engagements[0] ? (
-                    <><StatusPill status={a.engagements[0].status} /><span className="ellipsis grow">{engLine(a)}</span></>
+                    <><StatusPill status={a.engagements[0].status} /><span className="ellipsis grow" title={engLine(a) ?? undefined}>{engLine(a)}</span></>
                   ) : (
-                    <span>No client work yet</span>
+                    <span>No campaigns yet</span>
                   )}
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         ) : (
