@@ -51,7 +51,7 @@ Also run `npm run lint` (type check) and `npm run build` before shipping.
 | `ANTHROPIC_API_KEY` | for screenshot upload | Server-side only. Lets **Add affiliate** read the @handle from profile screenshots with Claude (about 1 to 2 US cents per screenshot). Screenshots are sent to Anthropic to be read and are not stored by the app. Without it, the upload box shows as off and handles are typed in. |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for saved videos | An S3-compatible bucket (Railway Buckets, Cloudflare R2, AWS S3) for saved copies of client videos and their cover images (TikTok's own cover links expire; saved covers don't). Without them, videos play through TikTok's player only. |
 | `S3_FORCE_PATH_STYLE` | no (false) | Set `true` if the bucket needs path-style addresses (uploads fail with a bucket-not-found or DNS error). |
-| `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details stay hidden. |
+| `REQUIRE_LOGIN` | no (false) | `true` makes everyone sign in. While it is off, anyone with the link can use the app, every visitor acts as an admin, blacklist decisions ask for the person's name, and personal details show on profile pages (set `HIDE_PERSONAL_DETAILS_WHEN_OPEN=true` to hide them). |
 | `CRON_SECRET` | no | At least 16 characters. Turns on `POST /api/cron/refresh` (header `x-cron-secret`) for an external scheduler. |
 | `ENABLE_SCHEDULER` | no (true) | The app checks its job queue every minute. Set `false` if you use the cron endpoint instead. |
 
@@ -109,7 +109,7 @@ Backups and restores: see [docs/backup-restore.md](docs/backup-restore.md).
 
 ## Security notes
 
-**Login is currently off.** Anyone who has the URL can view and edit everything except personal details, which stay hidden until `REQUIRE_LOGIN=true` is set and an admin signs in. Keep the URL private. Search engines are told not to index the app. To turn login on later: set `REQUIRE_LOGIN=true`, redeploy, then run `npm run user:invite` for the first admin.
+**Login is currently off.** Anyone who has the URL can view and edit everything, including creators' names, WhatsApp numbers and addresses on their profile pages. Keep the URL private. To hide personal details again, set `HIDE_PERSONAL_DETAILS_WHEN_OPEN=true`. Search engines are told not to index the app. To turn login on later: set `REQUIRE_LOGIN=true`, redeploy, then run `npm run user:invite` for the first admin.
 
 When login is on:
 

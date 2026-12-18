@@ -202,7 +202,7 @@ export function ContactsPanel({ id, count, locked = false }: { id: string; count
   }
   return (
     <section className="card pad edge-warn" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div className="row"><Icon name="lock" size={14} /><h3 style={{ fontSize: 14 }}>Personal details</h3><span className="pill t-warn">Admins only</span></div>
+      <div className="row"><Icon name="lock" size={14} /><h3 style={{ fontSize: 14 }}>Personal details</h3>{locked ? <span className="pill t-warn">Admins only</span> : null}</div>
       <p className="small muted" style={{ margin: 0 }}>{count ? `${count} record${count === 1 ? '' : 's'} from recruitment forms.${locked ? '' : ' Every view is logged.'}` : 'None stored for this creator.'}</p>
       {locked && count ? <div className="notice warn">Hidden while the app is open to anyone. Turn login back on (REQUIRE_LOGIN=true) and sign in as an admin to see them.</div> : null}
       {err ? <div className="notice error">{err}</div> : null}

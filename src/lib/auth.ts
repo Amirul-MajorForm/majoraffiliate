@@ -148,8 +148,13 @@ export function hasRole(user: SessionUser | null, role: Role): boolean {
 
 // ---- Open access ----
 // Login is off unless REQUIRE_LOGIN=true. While it is off, every visitor acts as an admin named
-// "Team", except for personal details (names, WhatsApp numbers, addresses), which stay hidden.
+// "Team". Personal details (names, WhatsApp numbers, addresses) are shown too, on the profile page only,
+// unless HIDE_PERSONAL_DETAILS_WHEN_OPEN=true.
 export function openAccess(): boolean {
   return process.env.REQUIRE_LOGIN !== 'true';
+}
+/** Lock personal details while login is off (the owner chose to show them; this switches that back). */
+export function hidePersonalWhenOpen(): boolean {
+  return process.env.HIDE_PERSONAL_DETAILS_WHEN_OPEN === 'true';
 }
 export const OPEN_USER: SessionUser = { id: 'open-access', email: '', name: 'Team', role: 'ADMIN' };

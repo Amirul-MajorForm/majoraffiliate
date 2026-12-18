@@ -24,13 +24,29 @@ describe('with login switched off', () => {
     expect((await users.GET(req('/api/users'), undefined as never)).status).toBe(200);
   });
 
-  it('still keeps personal details hidden', async () => {
+  it('shows personal details on request, and hides them again with HIDE_PERSONAL_DETAILS_WHEN_OPEN', async () => {
     const a = await makeAffiliate('private.person');
     await prisma.restrictedContact.create({ data: { sourceKey: 'k', affiliateId: a.id, whatsapp: '+00 0000', address: '1 Fixture Street' } });
-    const res = await contacts.GET(req(`/api/affiliates/${a.id}/contacts`), ctx(a.id));
-    expect(res.status).toBe(403);
+    let res = await contacts.GET(req(`/api/affiliates/${a.id}/contacts`), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(await res.json())).toContain('Fixture Street');
+    expect(await prisma.auditLog.count({ where: { action: 'contacts.view', entityId: a.id } })).toBe(1);
+    process.env.HIDE_PERSONAL_DETAILS_WHEN_OPEN = 'true';
+    try {
+      res = await contacts.GET(req(`/api/affiliates/${a.id}/contacts`), ctx(a.id));
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(await res.json())).not.toContain('Fixture Street');
+      expect((await contacts.DELETE(req(`/api/affiliates/${a.id}/contacts`, { method: 'DELETE' }), ctx(a.id))).status).toBe(403);
+    } finally {
+      delete process.env.HIDE_PERSONAL_DETAILS_WHEN_OPEN;
+    }
+  });
+
+  it('never puts personal details in the directory API', async () => {
+    const a = await makeAffiliate('private.person');
+    await prisma.restrictedContact.create({ data: { sourceKey: 'k', affiliateId: a.id, whatsapp: '+00 0000', address: '1 Fixture Street' } });
+    const res = await affiliates.GET(req('/api/affiliates'), undefined as never);
     expect(JSON.stringify(await res.json())).not.toContain('Fixture Street');
-    expect((await contacts.DELETE(req(`/api/affiliates/${a.id}/contacts`, { method: 'DELETE' }), ctx(a.id))).status).toBe(403);
   });
 
   it('a signed-in admin can still see personal details', async () => {

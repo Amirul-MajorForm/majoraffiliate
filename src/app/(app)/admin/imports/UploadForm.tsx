@@ -48,7 +48,7 @@ export function UploadForm({ clients }: { clients: string[] }) {
       </label>
       <label className="row small" style={{ alignItems: 'flex-start' }}>
         <input type="checkbox" checked={personal} onChange={(e) => setPersonal(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>Import names, WhatsApp numbers and delivery addresses. <span className="muted">They go to admin-only fields, never show in lists or search, and stay hidden while login is off. Untick to leave them out.</span></span>
+        <span>Import names, WhatsApp numbers and delivery addresses. <span className="muted">They show only on each creator's profile, never in lists or search, and every view is logged. While login is off, anyone with the link can see them. Untick to leave them out.</span></span>
       </label>
       {err ? <div className="notice error" role="alert">{err}</div> : null}
       <div><button className="btn pri" disabled={busy || !file || !client.trim()}><Icon name="upload" size={14} />{busy ? 'Reading workbook…' : 'Upload and preview'}</button></div>

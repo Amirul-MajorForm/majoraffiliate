@@ -1,5 +1,5 @@
 import type { Role } from '@prisma/client';
-import { OPEN_USER, openAccess, SESSION_COOKIE, userFromToken, type SessionUser } from './auth';
+import { hidePersonalWhenOpen, OPEN_USER, openAccess, SESSION_COOKIE, userFromToken, type SessionUser } from './auth';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public extra?: Record<string, unknown>) {
@@ -41,7 +41,7 @@ export async function requireUser(req: Request, role: Role = 'MEMBER', opts: { s
   checkOrigin(req);
   const real = await userFromToken(readCookie(req, SESSION_COOKIE));
   if (!real && openAccess()) {
-    if (opts.signedIn) throw new HttpError(403, 'Personal details are hidden while the app is open to anyone. Turn login back on to see them.');
+    if (opts.signedIn && hidePersonalWhenOpen()) throw new HttpError(403, 'Personal details are hidden while the app is open to anyone. Turn login back on to see them.');
     return OPEN_USER;
   }
   const user = real;

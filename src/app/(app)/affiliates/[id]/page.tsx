@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { pageUser } from '@/lib/session';
-import { OPEN_USER } from '@/lib/auth';
+import { OPEN_USER, hidePersonalWhenOpen } from '@/lib/auth';
+import { whatsappLink } from '@/lib/whatsapp';
 import { PageHeader } from '@/components/Shell';
 import { Avatar } from '@/components/Avatar';
 import { Caps } from '@/components/Caps';
@@ -54,6 +55,12 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     },
   });
   if (!a) notFound();
+  // WhatsApp chat button in the header: the newest saved number (shown unless personal details are locked).
+  const contactsLocked = user.role !== 'ADMIN' || (user.id === OPEN_USER.id && hidePersonalWhenOpen());
+  const waNumber = contactsLocked
+    ? null
+    : (await prisma.restrictedContact.findFirst({ where: { affiliateId: a.id, whatsapp: { not: null } }, orderBy: { createdAt: 'desc' }, select: { whatsapp: true } }))?.whatsapp ?? null;
+  const waHref = whatsappLink(waNumber);
   const campaigns = await prisma.campaign.findMany({ orderBy: [{ client: { name: 'asc' } }, { name: 'asc' }], select: { id: true, name: true, client: { select: { name: true } } } });
 
   const tracked: VideoItem[] = a.videos.map((v) => ({
@@ -100,7 +107,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               {a.tiktokId ? <span>TikTok ID {a.tiktokId}</span> : <span>TikTok ID not known yet</span>}
             </div>
             {a.bio ? <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>{a.bio}</p> : null}
-            <div className="row wrap" style={{ gap: 6 }}><Caps live={a.canLivestream} video={a.canVideo} /></div>
+            <div className="row wrap" style={{ gap: 6 }}>
+              <Caps live={a.canLivestream} video={a.canVideo} />
+              {waHref ? (
+                <a className="btn sm wa-btn" href={waHref} target="_blank" rel="noopener noreferrer" title={`Chat on WhatsApp: ${waNumber}`}>
+                  <Icon name="chat" size={13} />Chat on WhatsApp
+                </a>
+              ) : null}
+            </div>
           </div>
           <div className="small muted src-meta">
             <div>Source: {a.lastRefreshedAt ? 'TikTok via Apify' : a.source === 'import' ? 'Workbook import' : a.source === 'seed' ? 'Demo data' : 'Added by hand'}</div>
@@ -129,6 +143,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
         {tab === 'overview' ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
+            {user.role === 'ADMIN' && a._count.contacts ? <ContactsPanel id={a.id} count={a._count.contacts} locked={contactsLocked} /> : null}
             <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="row"><h3 style={{ fontSize: 14 }} className="grow">Tracked client videos</h3><Link href={`/affiliates/${a.id}?tab=work`} className="small">All client work</Link></div>
               <VideoGrid items={tracked.slice(0, 6)} empty="No client videos tracked yet. Add links from the Client work tab." canManage />
@@ -230,7 +245,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                     <tbody>{a.snapshots.map((s) => <tr key={s.id}><td>{date(s.capturedAt)}</td><td className="num">{compact(s.followers)}</td><td className="num">{pct(s.engagementRate)}</td></tr>)}</tbody></table>
                 ) : <div className="muted small">No refreshes yet.</div>}
               </section>
-              {user.role === 'ADMIN' ? <ContactsPanel id={a.id} count={a._count.contacts} locked={user.id === OPEN_USER.id} /> : null}
             </div>
           </div>
         ) : null}
