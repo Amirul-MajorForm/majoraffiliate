@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db';
-import { applyPlan, buildPlan, rowAction } from '@/lib/import';
+import { applyPlan, buildPlan, rowAction, SIGNUP_CAMPAIGN } from '@/lib/import';
 import type { Prisma } from '@prisma/client';
 import { resetDb, makeUser } from './helpers';
 import { buildFixtureWorkbook, FIXTURE } from './fixtures/workbook';
@@ -104,7 +104,16 @@ describe('workbook import', () => {
   it('can merge look-alike campaign names on request', async () => {
     const { user } = await makeUser('ADMIN');
     await runImport(user.id, await buildFixtureWorkbook(), false, { mergeCampaigns: { 'Fixture Affiliate July': 'Fixture July Affiliate 2026' } });
-    expect((await prisma.campaign.findMany()).map((c) => c.name)).toEqual(['Fixture July Affiliate 2026']);
+    expect((await prisma.campaign.findMany({ where: { name: { not: SIGNUP_CAMPAIGN } } })).map((c) => c.name)).toEqual(['Fixture July Affiliate 2026']);
+  });
+
+  it('puts videos from sign-up rows under the client, in the General campaign', async () => {
+    const { user } = await makeUser('ADMIN');
+    await runImport(user.id, await buildFixtureWorkbook(), false);
+    const v = await prisma.trackedVideo.findFirstOrThrow({ where: { videoId: '7400000000000000009' }, include: { campaign: { include: { client: true } }, engagement: true } });
+    expect(v.campaign?.name).toBe(SIGNUP_CAMPAIGN);
+    expect(v.campaign?.client.name).toBe(FIXTURE.client);
+    expect(v.engagement?.status).toBe('CONTENT_POSTED');
   });
 
   it('waits for a decision on rows it cannot place', async () => {

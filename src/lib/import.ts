@@ -97,6 +97,9 @@ function videoOf(activities: string, answer: string): boolean | null {
   return null;
 }
 
+/** Campaign that holds videos posted from sign-up rows, which have no campaign of their own. */
+export const SIGNUP_CAMPAIGN = 'General';
+
 function campaignTokens(name: string, client: string): string {
   const drop = new Set(['affiliate', 'affiliates', 'campaign', 'tiktok', 'program', ...client.toLowerCase().split(/\s+/)]);
   const months: Record<string, string> = { sept: 'sep', september: 'sep', aug: 'aug', august: 'aug', jul: 'jul', july: 'jul', jun: 'jun', june: 'jun', nov: 'nov', november: 'nov', oct: 'oct', october: 'oct', dec: 'dec', december: 'dec' };
@@ -189,6 +192,7 @@ export async function buildPlan(buffer: Buffer | ArrayBuffer, opts: { clientName
         else if (!p.handle) notes.push('Video link has no handle; matched by video ID.');
       }
       if (videoCell && !videoLinks.length) warnings.push('Video cell has text but no link. Kept as a note.');
+      if (kind === 'recruitment' && videoLinks.length) notes.push(`No campaign on this tab: videos go under the "${SIGNUP_CAMPAIGN}" campaign.`);
 
       let campaign: string | null = null;
       if (kind === 'campaign') {
@@ -540,7 +544,24 @@ export async function applyPlan(batchId: string, userId: string): Promise<ApplyS
             });
             s.contactsSaved++;
           }
-          if (r.videoLinks.length) await addVideos(r, affiliateId, null, null);
+          if (r.videoLinks.length) {
+            // Sign-up rows have no campaign, but their posted videos still belong to this client.
+            let campaign = await tx.campaign.findUnique({ where: { clientId_name: { clientId: client.id, name: SIGNUP_CAMPAIGN } } });
+            if (!campaign) {
+              campaign = await tx.campaign.create({ data: { clientId: client.id, name: SIGNUP_CAMPAIGN } });
+              s.campaignsCreated++;
+            }
+            let engagement = await tx.engagement.findUnique({ where: { campaignId_affiliateId: { campaignId: campaign.id, affiliateId } } });
+            if (!engagement) {
+              engagement = await tx.engagement.create({ data: { campaignId: campaign.id, affiliateId, status: 'CONTENT_POSTED', createdById: userId } });
+              s.engagementsCreated++;
+            } else if (engagement.status !== 'CONTENT_POSTED' && !engagement.manualFields.includes('status')) {
+              await tx.engagement.update({ where: { id: engagement.id }, data: { status: 'CONTENT_POSTED' } });
+              s.engagementsUpdated++;
+            }
+            await link(r, 'engagement', engagement.id);
+            await addVideos(r, affiliateId, campaign.id, engagement.id);
+          }
         }
       }
 
