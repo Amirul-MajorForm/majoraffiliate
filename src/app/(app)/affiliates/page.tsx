@@ -41,6 +41,7 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
         _count: { select: { videos: true, engagements: true } },
         engagements: { orderBy: { updatedAt: 'desc' }, select: { status: true, campaign: { select: { name: true, client: { select: { name: true } } } } } },
         videos: { where: { campaignId: { not: null } }, distinct: ['campaignId'], select: { campaign: { select: { client: { select: { name: true } } } } } },
+        recruitments: { where: { clientId: { not: null } }, distinct: ['clientId'], select: { client: { select: { name: true } } } },
       },
     }),
     prisma.affiliate.count({ where }),
@@ -68,6 +69,11 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
     for (const v of a.videos) if (v.campaign) names.add(v.campaign.client.name);
     for (const e of a.engagements) if (WORKED.has(e.status)) names.add(e.campaign.client.name);
     return [...names].sort((x, y) => x.localeCompare(y));
+  };
+  // Clients a creator signed up for (form or workbook) but hasn't made content for yet.
+  const signedUp = (a: (typeof rows)[number]) => {
+    const worked = new Set(workedWith(a));
+    return [...new Set(a.recruitments.map((r) => r.client?.name).filter((n): n is string => !!n && !worked.has(n)))].sort((x, y) => x.localeCompare(y));
   };
   const engLine = (a: (typeof rows)[number]) => {
     const e = a.engagements[0];
@@ -116,9 +122,12 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
                 </div>
                 {a.enrichmentStatus !== 'OK' ? <div><DataPill status={a.enrichmentStatus} /></div> : null}
                 <div className="acard-clients">
-                  <span className="lbl">Clients worked with</span>
-                  {workedWith(a).length ? (
-                    <span className="row wrap" style={{ gap: 4 }}>{workedWith(a).map((n) => <span key={n} className="client-chip">{n}</span>)}</span>
+                  <span className="lbl">Clients</span>
+                  {workedWith(a).length || signedUp(a).length ? (
+                    <span className="row wrap" style={{ gap: 4 }}>
+                      {workedWith(a).map((n) => <span key={n} className="client-chip" title={`Made content for ${n}`}>{n}</span>)}
+                      {signedUp(a).map((n) => <span key={n} className="client-chip signed" title={`Signed up for ${n}, no content yet`}>{n}</span>)}
+                    </span>
                   ) : (
                     <span className="muted small">None yet</span>
                   )}
@@ -165,7 +174,7 @@ export default async function AffiliatesPage({ searchParams }: { searchParams: P
                     <td className="num" title={a.engagementSample ? `Last ${a.engagementSample} videos` : undefined}>{pct(a.engagementRate)}</td>
                     <td className="num hide-sm">{compact(a.avgViews)}</td>
                     <td><Caps live={a.canLivestream} video={a.canVideo} /></td>
-                    <td>{a.engagements[0] ? <span className="row"><StatusPill status={a.engagements[0].status} /><span className="ellipsis" style={{ maxWidth: 200 }} title={engLine(a) ?? undefined}>{engLine(a)}</span></span> : <span className="muted">{DASH}</span>}</td>
+                    <td>{a.engagements[0] ? <span className="row"><StatusPill status={a.engagements[0].status} /><span className="ellipsis" style={{ maxWidth: 200 }} title={engLine(a) ?? undefined}>{engLine(a)}</span></span> : a.recruitments.length ? <span className="row"><span className="pill t-neutral">Signed up</span><span className="ellipsis" style={{ maxWidth: 200 }}>{a.recruitments.map((r) => r.client?.name).filter(Boolean).join(', ')}</span></span> : <span className="muted">{DASH}</span>}</td>
                     <td className="num">{a._count.videos}</td>
                     <td>{a.lastActivityAt ? ago(a.lastActivityAt) : DASH}</td>
                     <td><DataPill status={a.enrichmentStatus} /></td>

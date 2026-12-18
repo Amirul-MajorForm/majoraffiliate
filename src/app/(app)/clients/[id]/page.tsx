@@ -8,7 +8,7 @@ import { pageUser } from '@/lib/session';
 import { PageHeader } from '@/components/Shell';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
-import { compact, latest } from '@/lib/format';
+import { compact, latest, pct } from '@/lib/format';
 import { NewCampaign } from '../ClientForms';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -48,10 +48,18 @@ export default async function ClientPage({ params, searchParams }: Props) {
       id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: coverSrc(v), caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
       views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
       context: [who, v.campaign?.name].filter(Boolean).join(' · ') || null, authorHandle: v.affiliate?.handle ?? v.authorHandle, tracked: true,
-      file: fileStatus(v), fileError: v.fileKey ? null : v.fileError,
+      file: fileStatus(v), fileError: v.fileKey ? null : v.fileError, campaignId: v.campaignId,
     };
   });
   const views = shown.reduce((s, v) => s + Number(v.views ?? 0), 0);
+  const likes = shown.reduce((s, v) => s + (v.likes ?? 0), 0);
+  const shares = shown.reduce((s, v) => s + (v.shares ?? 0), 0);
+  const comments = shown.reduce((s, v) => s + (v.comments ?? 0), 0);
+  // Engagement rate by views, over videos TikTok gave full counts for: (likes + comments + shares) / views.
+  const counted = shown.filter((v) => v.views != null && Number(v.views) > 0 && v.likes != null && v.comments != null && v.shares != null);
+  const countedViews = counted.reduce((s, v) => s + Number(v.views), 0);
+  const er = countedViews ? counted.reduce((s, v) => s + v.likes! + v.comments! + v.shares!, 0) / countedViews * 100 : null;
+  const signedUp = picked ? 0 : (await prisma.recruitmentRecord.findMany({ where: { clientId: client.id }, distinct: ['affiliateId'], select: { affiliateId: true } })).length;
   const creators = new Set(shown.map((v) => v.affiliateId ?? v.authorHandle).filter(Boolean)).size;
   const posted = shown.filter((v) => v.state === 'OK').length;
 
@@ -75,8 +83,11 @@ export default async function ClientPage({ params, searchParams }: Props) {
         </div>
         <div className="tiles">
           <div className="tile"><div className="lbl">Videos</div><div className="kpi">{shown.length}</div><div className="xs muted">{posted} live on TikTok</div></div>
-          <div className="tile"><div className="lbl">Creators</div><div className="kpi">{creators}</div></div>
+          <div className="tile"><div className="lbl">Creators</div><div className="kpi">{creators}</div>{signedUp ? <Link className="xs" href={`/affiliates?client=${client.id}`}>{signedUp} signed up</Link> : <div className="xs muted">With videos</div>}</div>
           <div className="tile"><div className="lbl">Video views</div><div className="kpi">{compact(views)}</div><div className="xs muted">Where TikTok shared the count</div></div>
+          <div className="tile"><div className="lbl">Likes</div><div className="kpi">{compact(likes)}</div><div className="xs muted">{compact(comments)} comments</div></div>
+          <div className="tile"><div className="lbl">Shares</div><div className="kpi">{compact(shares)}</div></div>
+          <div className="tile" title="Likes, comments and shares divided by views, across videos with full stats"><div className="lbl">Eng. rate</div><div className="kpi">{pct(er)}</div><div className="xs muted">{counted.length ? `By views · ${counted.length} video${counted.length === 1 ? '' : 's'}` : 'No stats yet'}</div></div>
         </div>
         <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="row wrap">

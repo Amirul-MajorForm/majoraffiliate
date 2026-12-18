@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
@@ -27,6 +27,7 @@ export type VideoItem = {
   tracked?: boolean; // TrackedVideo (can re-check / remove)
   file?: 'saved' | 'saving' | 'failed' | null; // saved copy in our bucket (client videos only)
   fileError?: string | null; // why the last save failed, if it did
+  campaignId?: string | null; // tracked videos: the campaign it was made for
 };
 
 /**
@@ -136,6 +137,7 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
             <div><div className="lbl">Shares</div><div className="kpi-sm">{compact(v.shares)}</div></div>
           </div>
           <div className="small muted">Posted {v.postedAt ? date(v.postedAt) : DASH}</div>
+          {canManage && v.tracked ? <MoveVideo v={v} onMoved={(text) => { setMsg(text); router.refresh(); }} /> : null}
           {v.state === 'UNAVAILABLE' ? <div className="notice warn">TikTok says this video is unavailable. It may be private or removed. The record stays here.</div> : null}
           {msg ? <div className="notice info" role="status">{msg}</div> : null}
           <div className="row wrap">
@@ -156,5 +158,79 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
         </div>
       </div>
     </Dialog>
+  );
+}
+
+type ClientOpt = { id: string; name: string; campaigns: { id: string; name: string }[] };
+
+/** Pick the client and campaign a tracked video belongs to. */
+function MoveVideo({ v, onMoved }: { v: VideoItem; onMoved: (text: string) => void }) {
+  const [clients, setClients] = useState<ClientOpt[] | null>(null);
+  const [clientId, setClientId] = useState('');
+  const [campaignId, setCampaignId] = useState(v.campaignId ?? '');
+  const [saved, setSaved] = useState(v.campaignId ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    api<{ clients: ClientOpt[] }>('/api/campaigns')
+      .then((r) => {
+        setClients(r.clients);
+        setClientId(r.clients.find((c) => c.campaigns.some((k) => k.id === v.campaignId))?.id ?? '');
+      })
+      .catch((e) => setErr((e as Error).message));
+  }, [v.campaignId]);
+
+  const client = clients?.find((c) => c.id === clientId);
+
+  async function newCampaign() {
+    if (!client) return;
+    const name = prompt(`New campaign for ${client.name}:`)?.trim();
+    if (!name) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await api<{ id: string }>('/api/campaigns', { body: { clientId: client.id, name } });
+      setClients((cur) => cur?.map((c) => (c.id === client.id ? { ...c, campaigns: [{ id: r.id, name }, ...c.campaigns] } : c)) ?? cur);
+      setCampaignId(r.id);
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }
+
+  async function save() {
+    setBusy(true); setErr('');
+    try {
+      await api(`/api/videos/${v.id}`, { method: 'PATCH', body: { campaignId: campaignId || null } });
+      setSaved(campaignId);
+      const k = client?.campaigns.find((c) => c.id === campaignId);
+      onMoved(k && client ? `Moved to ${client.name} · ${k.name}.` : 'Taken out of its campaign.');
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }
+
+  if (!clients) return err ? <div className="notice error small">{err}</div> : <div className="sk" style={{ height: 34 }} />;
+  return (
+    <div className="move-video">
+      <div className="lbl">Client and campaign</div>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <select className="select" aria-label="Client" value={clientId} onChange={(e) => { setClientId(e.target.value); setCampaignId(''); }} disabled={busy}>
+          <option value="">No client</option>
+          {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select
+          className="select"
+          aria-label="Campaign"
+          value={campaignId}
+          onChange={(e) => (e.target.value === '__new' ? newCampaign() : setCampaignId(e.target.value))}
+          disabled={busy || !client}
+        >
+          <option value="">{client ? (client.campaigns.length ? 'Pick a campaign' : 'No campaigns yet') : 'Pick a client first'}</option>
+          {client?.campaigns.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+          {client ? <option value="__new">+ New campaign…</option> : null}
+        </select>
+        <button type="button" className="btn sm" onClick={save} disabled={busy || campaignId === saved || (!!clientId && !campaignId)}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+      {clientId && !campaignId ? <div className="xs muted">Videos belong to a client through a campaign. Pick one, or add a new one.</div> : null}
+      {err ? <div className="xs" style={{ color: 'var(--bad)' }}>{err}</div> : null}
+    </div>
   );
 }

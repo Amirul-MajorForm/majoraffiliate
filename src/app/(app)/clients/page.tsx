@@ -17,6 +17,7 @@ export default async function ClientsPage() {
         orderBy: [{ startDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
         select: { id: true, name: true, startDate: true, _count: { select: { videos: true } }, engagements: { select: { affiliateId: true, status: true } } },
       },
+      recruitments: { select: { affiliateId: true } },
       _count: { select: { products: true } },
     },
   });
@@ -29,11 +30,12 @@ export default async function ClientsPage() {
         <section className="card table-wrap">
           <table className="t">
             <thead>
-              <tr><th>Client</th><th className="num">Campaigns</th><th>Latest campaign</th><th className="num">Creators</th><th className="num">Content posted</th><th className="num">Videos</th><th className="num">Products</th><th></th></tr>
+              <tr><th>Client</th><th className="num">Campaigns</th><th>Latest campaign</th><th className="num">Creators</th><th className="num" title="Signed up through the form or workbook">Signed up</th><th className="num">Content posted</th><th className="num">Videos</th><th className="num">Products</th><th></th></tr>
             </thead>
             <tbody>
               {clients.length ? clients.map((c) => {
-                const creators = new Set(c.campaigns.flatMap((k) => k.engagements.map((e) => e.affiliateId)));
+                const signedUp = new Set(c.recruitments.map((r) => r.affiliateId));
+                const creators = new Set([...c.campaigns.flatMap((k) => k.engagements.map((e) => e.affiliateId)), ...signedUp]);
                 const posted = new Set(c.campaigns.flatMap((k) => k.engagements.filter((e) => e.status === 'CONTENT_POSTED').map((e) => e.affiliateId)));
                 const videos = c.campaigns.reduce((n, k) => n + k._count.videos, 0);
                 const latest = c.campaigns[0];
@@ -43,6 +45,7 @@ export default async function ClientsPage() {
                     <td className="num">{c.campaigns.length}</td>
                     <td>{latest ? <><Link href={`/campaigns/${latest.id}`}>{latest.name}</Link>{latest.startDate ? <span className="muted small"> · {date(latest.startDate)}</span> : null}</> : DASH}</td>
                     <td className="num">{creators.size}</td>
+                    <td className="num">{signedUp.size || DASH}</td>
                     <td className="num">{posted.size}</td>
                     <td className="num">{videos}</td>
                     <td className="num">{c._count.products}</td>
@@ -57,7 +60,7 @@ export default async function ClientsPage() {
                   </tr>
                 );
               }) : (
-                <tr><td colSpan={8} className="muted">No clients yet. Add one, or import a workbook.</td></tr>
+                <tr><td colSpan={9} className="muted">No clients yet. Add one, or import a workbook.</td></tr>
               )}
             </tbody>
           </table>

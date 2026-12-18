@@ -37,7 +37,7 @@ let ffmpegMissing = false;
 export function grabFrame(source: string, timeoutMs = 60_000): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const args = ['-hide_banner', '-loglevel', 'error', '-ss', '0.5', '-i', source, '-frames:v', '1', '-vf', 'scale=540:-2', '-f', 'image2', '-c:v', 'mjpeg', '-q:v', '4', 'pipe:1'];
-    const p = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const out: Buffer[] = [];
     let err = '';
     const timer = setTimeout(() => p.kill('SIGKILL'), timeoutMs);

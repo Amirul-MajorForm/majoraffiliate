@@ -25,3 +25,13 @@ export const POST = handle(async (req) => {
   await prisma.auditLog.create({ data: { userId: user.id, action: 'campaign.create', entity: 'campaign', entityId: c.id } });
   return json({ id: c.id });
 });
+
+/** Clients and their campaigns, for pickers. */
+export const GET = handle(async (req) => {
+  await requireUser(req);
+  const clients = await prisma.client.findMany({
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true, campaigns: { orderBy: [{ startDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }], select: { id: true, name: true } } },
+  });
+  return json({ clients });
+});

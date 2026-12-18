@@ -80,10 +80,16 @@ export function affiliateWhere(f: Filters, opts: { ignoreBlacklist?: boolean } =
   }
   const eng: Prisma.EngagementWhereInput = {};
   if (f.campaign) eng.campaignId = f.campaign;
-  if (f.client) eng.campaign = { clientId: f.client };
   if (f.product) eng.products = { some: { productId: f.product } };
   if (f.progress) eng.status = f.progress;
-  if (Object.keys(eng).length) and.push({ engagements: { some: eng } });
+  if (f.client && !f.campaign && !Object.keys(eng).length) {
+    // Just a client: anyone in one of its campaigns, plus anyone who signed up for it (form or
+    // workbook) even if they're in no campaign yet.
+    and.push({ OR: [{ engagements: { some: { campaign: { clientId: f.client } } } }, { recruitments: { some: { clientId: f.client } } }] });
+  } else {
+    if (f.client) eng.campaign = { clientId: f.client };
+    if (Object.keys(eng).length) and.push({ engagements: { some: eng } });
+  }
   if (f.approval) {
     and.push({
       OR: [

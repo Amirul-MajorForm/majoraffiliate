@@ -60,7 +60,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     id: v.id, videoId: v.videoId, url: v.url, canonicalUrl: v.canonicalUrl, coverUrl: coverSrc(v), caption: v.caption, postedAt: v.postedAt?.toISOString() ?? null,
     views: v.views?.toString() ?? null, likes: v.likes, comments: v.comments, shares: v.shares, state: v.state, error: v.error,
     context: v.campaign ? `${v.campaign.client.name} · ${v.campaign.name}` : 'No campaign', authorHandle: v.authorHandle ?? a.handle, tracked: true,
-    file: fileStatus(v), fileError: v.fileKey ? null : v.fileError,
+    file: fileStatus(v), fileError: v.fileKey ? null : v.fileError, campaignId: v.campaignId,
   }));
   const feed: VideoItem[] = a.posts.map((p) => ({
     id: p.id, videoId: p.videoId, url: p.url, canonicalUrl: p.url, coverUrl: p.coverUrl, caption: p.caption, postedAt: p.postedAt?.toISOString() ?? null,
