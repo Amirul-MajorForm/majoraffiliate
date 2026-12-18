@@ -310,3 +310,5 @@ body.tile-dragging .sb-drop { outline: 1.5px dashed var(--sb-accent); outline-of
 .sb-flash { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; font-size: 12px; background: var(--sb-active); color: var(--sb-text-active); }
 .sb-flash.bad { background: rgba(220, 60, 60, .2); }
 @media (prefers-reduced-motion: reduce) { .sb-drop.over { transform: none; } }
+.btn.wa-btn { background: #25d366; border-color: #1fb457; color: #fff; }
+.btn.wa-btn:hover { background: #1fb457; color: #fff; }

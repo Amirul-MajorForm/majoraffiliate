@@ -1,4 +1,5 @@
 'use client';
+import { whatsappLink } from '@/lib/whatsapp';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/components/client-fetch';
@@ -209,7 +210,14 @@ export function ContactsPanel({ id, count, locked = false }: { id: string; count
       {rows?.map((c) => (
         <div key={c.id} className="tile small" style={{ display: 'grid', gap: 3 }}>
           <div><span className="lbl">Name </span>{c.realName || '\u2014'}</div>
-          <div><span className="lbl">WhatsApp </span>{c.whatsapp || '\u2014'}</div>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <span><span className="lbl">WhatsApp </span>{c.whatsapp || '\u2014'}</span>
+            {whatsappLink(c.whatsapp) ? (
+              <a className="btn sm wa-btn" href={whatsappLink(c.whatsapp)!} target="_blank" rel="noopener noreferrer" title="Opens a chat in WhatsApp">
+                <Icon name="chat" size={13} />Chat on WhatsApp
+              </a>
+            ) : null}
+          </div>
           <div><span className="lbl">Address </span>{c.address || '\u2014'}</div>
         </div>
       ))}
