@@ -5,18 +5,12 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { config } from './config';
 import { getStore } from './storage';
-import { checkLimits, LimitError, runActor, type ApifyItem } from './apify';
+import { checkLimits, LimitError, runDownloader, type DownloadItem } from './apify';
 import { actorPostUrl } from './tiktok';
 
 export const MAX_FILE_ATTEMPTS = 3;
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const BATCH = 3;
-
-class ShopVideoError extends Error {
-  constructor() {
-    super('TikTok does not release the file for videos with TikTok Shop links, so it cannot be saved.');
-  }
-}
 
 let announced = false;
 function log(msg: string) {
@@ -53,7 +47,7 @@ async function fetchMedia(url: string): Promise<Response> {
 }
 
 /**
- * Save up to `max` missing client videos: one actor run with video download on, then copy each
+ * Save up to `max` missing client videos: one run of the downloader actor, then copy each
  * file into our bucket. Does nothing when storage or the Apify token is not set up.
  */
 export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: number; failed: number; skipped?: string }> {
@@ -87,9 +81,9 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
   log(`downloading ${videos.length} client video(s) through Apify`);
   const ids = videos.map((v) => v.id);
   const job = await prisma.refreshJob.create({ data: { kind: 'VIDEO', status: 'RUNNING', trigger: 'download', usedActor: true, startedAt: new Date(), videoIds: ids } });
-  let items: ApifyItem[];
+  let items: DownloadItem[];
   try {
-    items = await runActor({ postURLs: videos.map((v) => v.postUrl), resultsPerPage: 1, shouldDownloadVideos: true }, 300);
+    items = await runDownloader(videos.map((v) => v.postUrl));
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await prisma.trackedVideo.updateMany({ where: { id: { in: ids } }, data: { fileAttempts: { increment: 1 }, fileError: error } });
@@ -97,16 +91,16 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
     log(`Apify download run failed: ${error}`);
     return { saved: 0, failed: videos.length };
   }
-  const byId = new Map(items.filter((i) => i.id).map((i) => [String(i.id), i]));
+  const idOf = (i: DownloadItem) => /\/video\/(\d+)/.exec(i.sourceUrl ?? i.inputSource?.url ?? '')?.[1];
+  const byId = new Map(items.map((i) => [idOf(i), i]));
   let saved = 0;
   let failed = 0;
   for (const v of videos) {
     const it = byId.get(v.videoId!);
-    const url = it?.mediaUrls?.find((m) => typeof m === 'string' && m.startsWith('https://'));
+    const url = it?.downloadUrl?.startsWith('https://') ? it.downloadUrl : null;
     try {
-      if (!it) throw new Error('TikTok did not return this video. It may be private or removed.');
-      if (!url && it.hasTikTokShopProduct) throw new ShopVideoError();
-      if (!url) throw new Error('No video file came back for this post.');
+      if (!it) throw new Error('The downloader did not return this video. It may be private or removed.');
+      if (!url) throw new Error(it.error ? `The downloader could not get this video: ${it.error}` : 'No video file came back for this post.');
       const res = await fetchMedia(url);
       const key = fileKeyFor(v.videoId!);
       let bytes = 0;
@@ -128,12 +122,6 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
           fileStoredAt: new Date(),
           fileError: null,
           fileAttempts: { increment: 1 },
-          // The same run brings fresh counts, so keep them.
-          views: it.playCount != null ? BigInt(it.playCount) : undefined,
-          likes: it.diggCount ?? undefined,
-          comments: it.commentCount ?? undefined,
-          shares: it.shareCount ?? undefined,
-          metricsAt: it.playCount != null ? new Date() : undefined,
         },
       });
       saved++;
@@ -142,9 +130,7 @@ export async function saveMissingVideoFiles(max = BATCH): Promise<{ saved: numbe
       failed++;
       const error = e instanceof Error ? e.message : String(e);
       log(`could not save video ${v.videoId}: ${error}`);
-      // Retrying a Shop video never helps, so give up at once and save the runs.
-      const attempts = e instanceof ShopVideoError ? { set: MAX_FILE_ATTEMPTS } : { increment: 1 };
-      await prisma.trackedVideo.update({ where: { id: v.id }, data: { fileAttempts: attempts, fileError: error } });
+      await prisma.trackedVideo.update({ where: { id: v.id }, data: { fileAttempts: { increment: 1 }, fileError: error } });
     }
   }
   await prisma.refreshJob.update({ where: { id: job.id }, data: { status: failed && !saved ? 'FAILED' : 'DONE', error: failed ? `${failed} of ${videos.length} not saved` : null, finishedAt: new Date() } });

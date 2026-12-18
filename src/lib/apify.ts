@@ -3,7 +3,6 @@
 //   input: profiles[], resultsPerPage, profileSorting, profileScrapeSections, excludePinnedPosts, postURLs[]
 //   output items: id, text, createTimeISO, webVideoUrl, isPinned, isAd, diggCount, commentCount, shareCount,
 //                 playCount, collectCount, videoMeta{duration, coverUrl}, authorMeta{id, name, nickName, avatar, fans, ...},
-//                 mediaUrls[] (with shouldDownloadVideos: Apify key-value store links that do not expire with the run)
 import { prisma } from './db';
 import { config } from './config';
 
@@ -23,8 +22,6 @@ export type ApifyItem = {
   playCount?: number;
   collectCount?: number;
   videoMeta?: { duration?: number; coverUrl?: string; originalCoverUrl?: string };
-  hasTikTokShopProduct?: boolean; // Shop videos: the actor cannot download these
-  mediaUrls?: string[]; // only when shouldDownloadVideos is on: links to the saved files in Apify storage
   authorMeta?: {
     id?: string;
     name?: string;
@@ -83,6 +80,36 @@ export async function runActor(input: Record<string, unknown>, timeoutSecs = 120
   }
   const data = await res.json();
   return Array.isArray(data) ? (data as ApifyItem[]) : [];
+}
+
+// Video files come from a separate actor, epctex/tiktok-video-downloader: unlike the scraper above
+// it can fetch videos with TikTok Shop links. Checked against its published schema (Dec 2026):
+//   input: startUrls[] (post URLs), storageType 'apify'
+//   output items: sourceUrl, downloadUrl (Apify key-value store link), status 'succeeded' | ..., error, inputSource{url}
+const DOWNLOADER = 'epctex~tiktok-video-downloader';
+
+export type DownloadItem = {
+  sourceUrl?: string;
+  downloadUrl?: string | null;
+  status?: string;
+  error?: string | null;
+  inputSource?: { url?: string };
+};
+
+export async function runDownloader(urls: string[], timeoutSecs = 300): Promise<DownloadItem[]> {
+  const url = `https://api.apify.com/v2/acts/${DOWNLOADER}/run-sync-get-dataset-items?timeout=${timeoutSecs}&memory=1024&clean=true`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apifyToken}` },
+    body: JSON.stringify({ startUrls: urls, storageType: 'apify' }),
+    signal: AbortSignal.timeout((timeoutSecs + 20) * 1000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Apify downloader returned ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
+  }
+  const data = await res.json();
+  return Array.isArray(data) ? (data as DownloadItem[]) : [];
 }
 
 export function profileInput(handleOrId: string) {

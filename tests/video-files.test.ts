@@ -7,6 +7,12 @@ import { GET as fileGET } from '@/app/api/videos/[id]/file/route';
 import { DELETE as videoDELETE } from '@/app/api/videos/[id]/route';
 import { resetDb, makeUser, req, ctx, makeAffiliate } from './helpers';
 
+/** One output item of the downloader actor. */
+function dl(videoId: string, downloadUrl: string | null, extra: Record<string, unknown> = {}) {
+  const sourceUrl = `https://www.tiktok.com/@fx.files${videoId}/video/${videoId}`;
+  return { sourceUrl, downloadUrl, status: downloadUrl ? 'succeeded' : 'failed', error: null, inputSource: { url: sourceUrl }, ...extra };
+}
+
 const MEDIA = 'https://api.apify.com/v2/key-value-stores/kv1/records/video-111.mp4';
 
 class FakeStore implements Store {
@@ -77,16 +83,16 @@ afterEach(() => {
 });
 
 describe('saved copies of client videos', () => {
-  it('downloads a client video into the bucket and keeps fresh counts', async () => {
+  it('downloads a client video into the bucket', async () => {
     const v = await clientVideo();
-    stubFetch({ items: [{ id: '111', mediaUrls: [MEDIA], playCount: 5000, diggCount: 40 }] });
+    stubFetch({ items: [dl('111', MEDIA)] });
     expect(await saveMissingVideoFiles()).toEqual({ saved: 1, failed: 0 });
     const after = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } });
     expect(after.fileKey).toBe('videos/111.mp4');
     expect(after.fileBytes).toBe(4);
-    expect(after.views).toBe(5000n);
     expect(store.files.get('videos/111.mp4')).toEqual(new Uint8Array([1, 2, 3, 4]));
     const actor = calls.find((c) => c.url.includes('/acts/'))!;
+    expect(actor.url).toContain('epctex~tiktok-video-downloader');
     expect(actor.url).toContain('timeout=300');
     // Nothing left to do on the next tick: no second actor run.
     stubFetch();
@@ -94,7 +100,7 @@ describe('saved copies of client videos', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('asks the actor to download videos', async () => {
+  it('asks the downloader for the post links', async () => {
     await clientVideo();
     let sent: Record<string, unknown> = {};
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
@@ -105,8 +111,7 @@ describe('saved copies of client videos', () => {
       return new Response('x', { status: 500 });
     });
     await saveMissingVideoFiles();
-    expect(sent.shouldDownloadVideos).toBe(true);
-    expect(sent.postURLs).toEqual(['https://www.tiktok.com/@fx.files111/video/111']);
+    expect(sent).toEqual({ startUrls: ['https://www.tiktok.com/@fx.files111/video/111'], storageType: 'apify' });
   });
 
   it('adds the creator handle to bare video links, which the actor rejects', async () => {
@@ -120,29 +125,27 @@ describe('saved copies of client videos', () => {
       return new Response('x', { status: 500 });
     });
     await saveMissingVideoFiles();
-    expect(sent.postURLs).toEqual(['https://www.tiktok.com/@fx.files222/video/222']);
+    expect(sent.startUrls).toEqual(['https://www.tiktok.com/@fx.files222/video/222']);
   });
 
-  it('gives up on TikTok Shop videos after one try', async () => {
+  it("passes on the downloader's own error", async () => {
     const v = await clientVideo();
-    stubFetch({ items: [{ id: '111', mediaUrls: [], hasTikTokShopProduct: true }] });
+    stubFetch({ items: [dl('111', null, { error: 'Video unavailable' })] });
     expect(await saveMissingVideoFiles()).toEqual({ saved: 0, failed: 1 });
-    const after = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } });
-    expect(after.fileAttempts).toBe(MAX_FILE_ATTEMPTS);
-    expect(after.fileError).toMatch(/TikTok Shop/);
+    expect((await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } })).fileError).toMatch(/Video unavailable/);
   });
 
   it('never downloads videos that are not tracked for a campaign', async () => {
     const v = await clientVideo();
     await prisma.trackedVideo.update({ where: { id: v.id }, data: { campaignId: null } });
-    stubFetch({ items: [{ id: '111', mediaUrls: [MEDIA] }] });
+    stubFetch({ items: [dl('111', MEDIA)] });
     expect(await saveMissingVideoFiles()).toEqual({ saved: 0, failed: 0 });
     expect(calls).toHaveLength(0);
   });
 
   it('sends the Apify token to api.apify.com only', async () => {
     await clientVideo();
-    stubFetch({ items: [{ id: '111', mediaUrls: ['https://cdn.example.test/v.mp4'] }] });
+    stubFetch({ items: [dl('111', 'https://cdn.example.test/v.mp4')] });
     await saveMissingVideoFiles();
     const media = calls.find((c) => c.url.startsWith('https://cdn.example.test/'))!;
     expect(media.auth).toBeNull();
@@ -152,7 +155,7 @@ describe('saved copies of client videos', () => {
   it('records a failure and gives up after a few attempts', async () => {
     const v = await clientVideo();
     for (let i = 0; i < MAX_FILE_ATTEMPTS; i++) {
-      stubFetch({ items: [{ id: '111', mediaUrls: [] }] });
+      stubFetch({ items: [dl('111', null)] });
       expect(await saveMissingVideoFiles()).toEqual({ saved: 0, failed: 1 });
     }
     const after = await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } });
@@ -167,10 +170,10 @@ describe('saved copies of client videos', () => {
 
   it('refuses files that are not video or too large', async () => {
     const v = await clientVideo();
-    stubFetch({ items: [{ id: '111', mediaUrls: [MEDIA] }], media: () => new Response('<html>', { headers: { 'content-type': 'text/html' } }) });
+    stubFetch({ items: [dl('111', MEDIA)], media: () => new Response('<html>', { headers: { 'content-type': 'text/html' } }) });
     await saveMissingVideoFiles();
     expect((await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } })).fileError).toMatch(/Not a video/);
-    stubFetch({ items: [{ id: '111', mediaUrls: [MEDIA] }], media: () => new Response('x', { headers: { 'content-type': 'video/mp4', 'content-length': String(400 * 1024 * 1024) } }) });
+    stubFetch({ items: [dl('111', MEDIA)], media: () => new Response('x', { headers: { 'content-type': 'video/mp4', 'content-length': String(400 * 1024 * 1024) } }) });
     await saveMissingVideoFiles();
     expect((await prisma.trackedVideo.findUniqueOrThrow({ where: { id: v.id } })).fileError).toMatch(/300 MB/);
     expect(store.files.size).toBe(0);
