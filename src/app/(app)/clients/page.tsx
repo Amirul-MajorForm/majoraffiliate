@@ -1,4 +1,3 @@
-import { Icon } from '@/components/Icon';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
@@ -6,6 +5,7 @@ import { pageUser } from '@/lib/session';
 import { PageHeader } from '@/components/Shell';
 import { date, DASH } from '@/lib/format';
 import { NewClient, NewCampaign } from './ClientForms';
+import { DemoLinks } from './DemoLinks';
 
 export const metadata: Metadata = { title: 'Clients' };
 
@@ -25,7 +25,7 @@ export default async function ClientsPage() {
   return (
     <>
       <PageHeader title="Clients" sub={`${clients.length} client${clients.length === 1 ? '' : 's'}`}>
-        <a className="btn" href="/c/demo" target="_blank" rel="noopener noreferrer" title="A made-up brand to show in pitches"><Icon name="external" size={14} />Demo client view</a>
+        <DemoLinks clients={clients.map((c) => ({ id: c.id, name: c.name, videos: c.campaigns.reduce((n, k) => n + k._count.videos, 0) }))} />
         <NewClient />
       </PageHeader>
       <div className="page">

@@ -10,6 +10,6 @@ export const DELETE = handle<Ctx>(async (req, ctx) => {
   const s = await prisma.clientShare.findUnique({ where: { id } });
   if (!s) throw new HttpError(404, 'Link not found.');
   if (!s.revokedAt) await prisma.clientShare.update({ where: { id }, data: { revokedAt: new Date() } });
-  await prisma.auditLog.create({ data: { userId: user.id, action: 'share.revoke', entity: 'client', entityId: s.clientId, detail: { shareId: id } } });
+  await prisma.auditLog.create({ data: { userId: user.id, action: 'share.revoke', entity: s.clientId ? 'client' : 'demo', entityId: s.clientId ?? id, detail: { shareId: id } } });
   return json({ ok: true });
 });

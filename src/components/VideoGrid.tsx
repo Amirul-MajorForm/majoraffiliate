@@ -5,6 +5,7 @@ import { Dialog } from './Dialog';
 import { Icon } from './Icon';
 import { api } from './client-fetch';
 import { compact, date, DASH } from '@/lib/format';
+import { Blocks, BLOCK } from './mask';
 
 export type VideoItem = {
   id: string;
@@ -44,7 +45,7 @@ export function VideoGrid({ items, empty, canManage = false, share }: { items: V
         {items.map((v) => {
           const broken = v.state === 'UNAVAILABLE' || v.state === 'INVALID';
           return (
-            <button key={v.id} className="vtile" onClick={() => setOpen(v)} aria-label={`Open video${v.caption ? `: ${v.caption.slice(0, 60)}` : ''}`}>
+            <button key={v.id} className="vtile" onClick={() => setOpen(v)} aria-label={`Open video${v.caption ? `: ${v.caption.replaceAll(BLOCK, 'x').slice(0, 60)}` : ''}`}>
               {v.coverUrl && !broken ? (
                 <span className="vthumb">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,8 +65,8 @@ export function VideoGrid({ items, empty, canManage = false, share }: { items: V
                   <span className="xs muted">{broken ? 'Record kept. Open on TikTok to check.' : 'Click to open'}</span>
                 </span>
               )}
-              <span className="vcap ellipsis">{v.caption || v.context || (v.videoId ? `Video ${v.videoId.slice(-6)}` : 'Video link')}</span>
-              <span className="xs muted ellipsis">{v.context && v.caption ? `${v.context} · ` : ''}{date(v.postedAt)}</span>
+              <span className="vcap ellipsis"><Blocks text={v.caption || v.context || (v.videoId ? `Video ${v.videoId.slice(-6)}` : 'Video link')} /></span>
+              <span className="xs muted ellipsis"><Blocks text={v.context && v.caption ? `${v.context} · ` : ''} />{date(v.postedAt)}</span>
             </button>
           );
         })}
@@ -101,7 +102,7 @@ function Player({ v, onClose, canManage, share }: { v: VideoItem; onClose: () =>
     } catch (e) { setMsg((e as Error).message); setBusy(''); }
   }
   return (
-    <Dialog title={v.authorHandle ? `@${v.authorHandle}` : 'Video'} onClose={onClose} width={760}>
+    <Dialog title={v.authorHandle ? <Blocks text={`@${v.authorHandle}`} /> : 'Video'} onClose={onClose} width={760}>
       <div className="row wrap" style={{ alignItems: 'flex-start', gap: 16 }}>
         <div className="player" style={{ borderRadius: 10, overflow: 'hidden' }}>
           {v.demo ? (
@@ -136,8 +137,8 @@ function Player({ v, onClose, canManage, share }: { v: VideoItem; onClose: () =>
           )}
         </div>
         <div className="grow" style={{ minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {v.caption ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{v.caption}</p> : null}
-          {v.context ? <div className="small muted">{v.context}</div> : null}
+          {v.caption ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}><Blocks text={v.caption} /></p> : null}
+          {v.context ? <div className="small muted"><Blocks text={v.context} /></div> : null}
           <div className="kv">
             <div><div className="lbl">Views</div><div className="kpi-sm">{compact(v.views ? Number(v.views) : null)}</div></div>
             <div><div className="lbl">Likes</div><div className="kpi-sm">{compact(v.likes)}</div></div>

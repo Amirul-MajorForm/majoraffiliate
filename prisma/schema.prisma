@@ -222,10 +222,13 @@ model Client {
 }
 
 /// A read-only link a client opens to see their campaigns and videos. No login; revoke to cut it off.
+/// A demo link has no clientId: it shows the videos of `clientIds` under the made-up name `title`.
 model ClientShare {
   id           String    @id @default(cuid())
-  clientId     String
-  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId     String?
+  client       Client?   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientIds    String[]  @default([])
+  title        String?
   token        String    @unique
   label        String?
   createdById  String?

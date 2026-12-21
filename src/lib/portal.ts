@@ -14,6 +14,8 @@ export type Portal = {
   token: string;
   demo: boolean;
   clientName: string;
+  /** Real client names on the page, so "Hide brand names" can mask them in titles and captions. */
+  brandNames: string[];
   campaigns: { id: string; name: string; videos: number }[];
   picked: { id: string; name: string } | null;
   total: number;
@@ -32,12 +34,16 @@ export async function shareFromToken(token: string | null | undefined) {
   return s && !s.revokedAt ? s : null;
 }
 
+/** The clients whose videos a link shows: one for a client link, several for a demo link. */
+export const shareClientIds = (s: { clientId: string | null; clientIds: string[] }) => (s.clientId ? [s.clientId] : s.clientIds);
+export const DEMO_TITLE = 'Sample brand';
+
 /** Can someone holding this link see this video (its file and cover)? */
 export async function shareCanSee(token: string | null | undefined, videoId: string): Promise<boolean> {
   const s = await shareFromToken(token);
   if (!s) return false;
   const v = await prisma.trackedVideo.findUnique({ where: { id: videoId }, select: { state: true, campaign: { select: { clientId: true } } } });
-  return !!v && v.state === 'OK' && v.campaign?.clientId === s.clientId;
+  return !!v && v.state === 'OK' && !!v.campaign && shareClientIds(s).includes(v.campaign.clientId);
 }
 
 type StatRow = { handle: string | null; views: number | null; likes: number | null; comments: number | null; shares: number | null };
@@ -62,15 +68,20 @@ export function summarise(rows: StatRow[]): { stats: PortalStats; creators: Port
   };
 }
 
-/** One client's view, for a live link. Only videos that are live on TikTok are shown. */
+/**
+ * The view behind a live link. A client link shows that client; a demo link shows the real videos
+ * of several clients under one made-up name. Only videos that are live on TikTok are shown.
+ */
 export async function portalForShare(token: string, campaignId?: string): Promise<Portal | null> {
   const share = await shareFromToken(token);
   if (!share) return null;
-  const client = await prisma.client.findUnique({
-    where: { id: share.clientId },
+  const clients = await prisma.client.findMany({
+    where: { id: { in: shareClientIds(share) } },
+    orderBy: { name: 'asc' },
     include: { campaigns: { orderBy: [{ startDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }], select: { id: true, name: true } } },
   });
-  if (!client) return null;
+  if (!clients.length) return null;
+  const client = { name: share.clientId ? clients[0].name : share.title || DEMO_TITLE, campaigns: clients.flatMap((c) => c.campaigns) };
   const all = await prisma.trackedVideo.findMany({
     where: { campaignId: { in: client.campaigns.map((k) => k.id) }, state: 'OK' },
     orderBy: [{ postedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
@@ -97,7 +108,7 @@ export async function portalForShare(token: string, campaignId?: string): Promis
   const { stats, creators } = summarise(shown.map((v) => ({ handle: v.affiliate?.handle ?? v.authorHandle, views: v.views == null ? null : Number(v.views), likes: v.likes, comments: v.comments, shares: v.shares })));
   const updated = shown.reduce<Date | null>((m, v) => (v.metricsAt && (!m || v.metricsAt > m) ? v.metricsAt : m), null);
   await prisma.clientShare.update({ where: { id: share.id }, data: { viewCount: { increment: 1 }, lastViewedAt: new Date() } });
-  return { token, demo: false, clientName: client.name, campaigns, picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators, updatedAt: updated?.toISOString() ?? null };
+  return { token, demo: false, clientName: client.name, brandNames: clients.map((c) => c.name), campaigns, picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators, updatedAt: updated?.toISOString() ?? null };
 }
 
 // ---- Demo ----
@@ -182,7 +193,7 @@ export function demoPortal(campaignId?: string): Portal {
   const videos = shown.map((v) => ({ ...v, context: picked ? v.context : `${v.context} · ${name.get(v.campaignId)}` }));
   const { stats, creators } = summarise(shown.map((v) => ({ handle: v.authorHandle ?? null, views: Number(v.views), likes: v.likes, comments: v.comments, shares: v.shares })));
   return {
-    token: DEMO_TOKEN, demo: true, clientName: 'Luma Skin (sample brand)',
+    token: DEMO_TOKEN, demo: true, clientName: 'Luma Skin (sample brand)', brandNames: ['Luma Skin'],
     campaigns: DEMO_CAMPAIGNS.map((k) => ({ id: k.id, name: k.name, videos: k.count })),
     picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators,
     updatedAt: new Date(Date.now() - 2 * 3600e3).toISOString(),

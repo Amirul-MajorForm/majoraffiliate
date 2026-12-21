@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { VideoGrid } from '@/components/VideoGrid';
+import { Icon } from '@/components/Icon';
+import { BLOCK, Masked, maskText } from '@/components/mask';
 import { compact, dateTime, pct } from '@/lib/format';
 import { DEMO_TOKEN, demoPortal, portalForShare } from '@/lib/portal';
 
@@ -27,19 +29,37 @@ export default async function ClientView({ params, searchParams }: Props) {
   const sp = await searchParams;
   const p = token === DEMO_TOKEN ? demoPortal(sp.campaign) : await portalForShare(token, sp.campaign);
   if (!p) notFound();
+  // "Hide brand names" lives in the address (?blur=1), so a link can be sent already hidden.
+  const blur = sp.blur === '1';
+  const mask = blur ? p.brandNames : undefined;
   const base = `/c/${encodeURIComponent(p.token)}`;
+  const href = (campaign: string | null, hide = blur) => {
+    const q = new URLSearchParams();
+    if (campaign) q.set('campaign', campaign);
+    if (hide) q.set('blur', '1');
+    const qs = q.toString();
+    return qs ? `${base}?${qs}` : base;
+  };
   const s = p.stats;
   const top = p.creators.slice(0, 8);
+  // Masked here on the server, so the real names never reach the browser while hidden.
+  const hide = (t: string | null | undefined) => (t && mask ? maskText(t, mask, BLOCK) : t ?? null);
+  const videos = mask ? p.videos.map((v) => ({ ...v, caption: hide(v.caption), context: hide(v.context), authorHandle: hide(v.authorHandle) })) : p.videos;
   return (
     <div className="portal">
       <header className="portal-top">
         <div className="portal-brand"><span className="sb-mark">M</span><span>MajorForm</span><span className="muted">Creator campaigns</span></div>
-        {p.demo ? <span className="pill t-warn">Demo with made-up data</span> : null}
+        <div className="portal-actions">
+          {p.demo ? <span className="pill t-warn">Demo with made-up data</span> : null}
+          <Link className="btn sm" href={href(p.picked?.id ?? null, !blur)} scroll={false} aria-pressed={blur}>
+            <Icon name={blur ? 'eye' : 'eyeOff'} size={13} />{blur ? 'Show brand names' : 'Hide brand names'}
+          </Link>
+        </div>
       </header>
       <main className="portal-main">
         <div>
           <div className="lbl">Campaign results for</div>
-          <h1 className="portal-title">{p.clientName}</h1>
+          <h1 className="portal-title"><Masked names={mask} text={p.clientName} /></h1>
           <div className="small muted">
             {p.campaigns.length} campaign{p.campaigns.length === 1 ? '' : 's'} · {p.total} video{p.total === 1 ? '' : 's'}
             {p.updatedAt ? ` · Stats updated ${dateTime(p.updatedAt)}` : ''}
@@ -47,9 +67,9 @@ export default async function ClientView({ params, searchParams }: Props) {
         </div>
         {p.campaigns.length ? (
           <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Campaign">
-            <Link href={base} className="chip" aria-pressed={!p.picked} scroll={false}>All campaigns ({p.total})</Link>
+            <Link href={href(null)} className="chip" aria-pressed={!p.picked} scroll={false}>All campaigns ({p.total})</Link>
             {p.campaigns.map((k) => (
-              <Link key={k.id} href={`${base}?campaign=${encodeURIComponent(k.id)}`} className="chip" aria-pressed={p.picked?.id === k.id} scroll={false}>{k.name} ({k.videos})</Link>
+              <Link key={k.id} href={href(k.id)} className="chip" aria-pressed={p.picked?.id === k.id} scroll={false}><Masked names={mask} text={k.name} /> ({k.videos})</Link>
             ))}
           </div>
         ) : null}
@@ -63,8 +83,8 @@ export default async function ClientView({ params, searchParams }: Props) {
         </div>
         <div className="portal-grid">
           <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-            <h3 style={{ fontSize: 14 }}>{p.picked ? p.picked.name : 'All campaigns'} ({p.videos.length})</h3>
-            <VideoGrid items={p.videos} empty="No videos are live for this campaign yet." share={p.demo ? undefined : p.token} />
+            <h3 style={{ fontSize: 14 }}><Masked names={mask} text={p.picked ? p.picked.name : 'All campaigns'} /> ({p.videos.length})</h3>
+            <VideoGrid items={videos} empty="No videos are live for this campaign yet." share={p.demo ? undefined : p.token} />
           </section>
           {top.length ? (
             <section className="card table-wrap" style={{ alignSelf: 'start' }}>
@@ -73,7 +93,7 @@ export default async function ClientView({ params, searchParams }: Props) {
                 <thead><tr><th>Creator</th><th className="num">Videos</th><th className="num">Views</th><th className="num">Eng. rate</th></tr></thead>
                 <tbody>
                   {top.map((c) => (
-                    <tr key={c.handle}><td style={{ color: 'var(--text-primary)', fontWeight: 600 }}>@{c.handle}</td><td className="num">{c.videos}</td><td className="num">{compact(c.views)}</td><td className="num">{pct(c.er, 1)}</td></tr>
+                    <tr key={c.handle}><td style={{ color: 'var(--text-primary)', fontWeight: 600 }}><Masked names={mask} text={`@${c.handle}`} /></td><td className="num">{c.videos}</td><td className="num">{compact(c.views)}</td><td className="num">{pct(c.er, 1)}</td></tr>
                   ))}
                 </tbody>
               </table>

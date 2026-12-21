@@ -323,3 +323,5 @@ body.tile-dragging .sb-drop { outline: 1.5px dashed var(--sb-accent); outline-of
 .portal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; }
 .portal-foot { text-align: center; padding-top: 8px; }
 @media (max-width: 980px) { .portal-grid { grid-template-columns: 1fr; } .portal-top, .portal-main { padding-left: 14px; padding-right: 14px; } }
+.masked { filter: blur(5px); user-select: none; border-radius: 3px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.portal-actions { display: flex; align-items: center; gap: 8px; }

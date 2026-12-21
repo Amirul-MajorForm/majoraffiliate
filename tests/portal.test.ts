@@ -3,6 +3,8 @@ import { prisma } from '@/lib/db';
 import { demoPortal, portalForShare, shareCanSee, summarise } from '@/lib/portal';
 import { GET as sharesGET, POST as sharesPOST } from '@/app/api/clients/[id]/shares/route';
 import { DELETE as shareDELETE } from '@/app/api/shares/[id]/route';
+import { GET as demoGET, POST as demoPOST } from '@/app/api/shares/route';
+import { maskText } from '@/components/mask';
 import { GET as fileGET } from '@/app/api/videos/[id]/file/route';
 import { resetDb, makeUser, makeAffiliate, req, ctx } from './helpers';
 
@@ -96,5 +98,39 @@ describe('demo client view', () => {
     expect(stats.views).toBe(600);
     expect(stats.er).toBeCloseTo(10);
     expect(stats.erVideos).toBe(1);
+  });
+});
+
+describe('demo links from real clients', () => {
+  it('shows several clients under a made-up name and opens only their videos', async () => {
+    const { mine, other, ok, theirs } = await fixture();
+    const third = await prisma.client.create({ data: { name: 'Fixture Third' } });
+    const k3 = await prisma.campaign.create({ data: { name: 'Hidden', clientId: third.id } });
+    const hidden = await prisma.trackedVideo.create({ data: { dedupeKey: 'v:9', videoId: '9', url: 'https://www.tiktok.com/@x/video/9', state: 'OK', campaignId: k3.id } });
+    const admin = await makeUser('ADMIN');
+    expect((await demoPOST(req('/api/shares', { cookie: admin.cookie, body: { clientIds: [] } }), undefined as never)).status).toBe(400);
+    const made = await demoPOST(req('/api/shares', { cookie: admin.cookie, body: { title: 'Pitch Co', clientIds: [mine.id, other.id] } }), undefined as never);
+    expect(made.status).toBe(201);
+    const { shares } = await (await demoGET(req('/api/shares', { cookie: admin.cookie }), undefined as never)).json();
+    expect(shares).toHaveLength(1);
+    const token = shares[0].token;
+    const p = (await portalForShare(token))!;
+    expect(p.clientName).toBe('Pitch Co');
+    expect(p.brandNames.sort()).toEqual(['Fixture Elsewhere', 'Fixture Portal']);
+    expect(p.videos.map((v) => v.id).sort()).toEqual([ok.id, theirs.id].sort());
+    expect(p.campaigns.map((k) => k.name).sort()).toEqual(['Spring', 'Theirs']);
+    expect(await shareCanSee(token, theirs.id)).toBe(true);
+    expect(await shareCanSee(token, hidden.id)).toBe(false);
+    // Client links of a single client don't list demo links, and the reverse.
+    const clientList = await (await sharesGET(req(`/api/clients/${mine.id}/shares`, { cookie: admin.cookie }), ctx(mine.id))).json();
+    expect(clientList.shares).toHaveLength(0);
+  });
+
+  it('hides brand names, including hashtags and the first word', () => {
+    const names = ['Blackmores Singapore', 'Mentholatum'];
+    expect(maskText('Loving #blackmoressingapore and Blackmores vitamins', names)).toBe('Loving #xxxxxxxxxxxxxxxxxxx and xxxxxxxxxx vitamins');
+    expect(maskText('MENTHOLATUM lip care', names)).toBe('xxxxxxxxxxx lip care');
+    expect(maskText('nothing here', names)).toBe('nothing here');
+    expect(maskText('Blackmores', undefined)).toBe('Blackmores');
   });
 });
