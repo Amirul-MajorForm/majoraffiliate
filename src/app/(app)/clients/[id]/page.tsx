@@ -10,6 +10,7 @@ import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
 import { compact, latest, pct } from '@/lib/format';
 import { NewCampaign } from '../ClientForms';
+import { ClientShare } from '../ClientShare';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -72,6 +73,7 @@ export default async function ClientPage({ params, searchParams }: Props) {
       >
         <RefreshStats clientId={client.id} statsAt={latest(all)} />
         <Link className="btn" href={`/affiliates?client=${client.id}&view=list`}>Creators</Link>
+        <ClientShare clientId={client.id} clientName={client.name} />
         <NewCampaign clientId={client.id} clientName={client.name} />
       </PageHeader>
       <div className="page">

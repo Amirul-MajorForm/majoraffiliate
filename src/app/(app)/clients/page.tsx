@@ -1,3 +1,4 @@
+import { Icon } from '@/components/Icon';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
@@ -24,6 +25,7 @@ export default async function ClientsPage() {
   return (
     <>
       <PageHeader title="Clients" sub={`${clients.length} client${clients.length === 1 ? '' : 's'}`}>
+        <a className="btn" href="/c/demo" target="_blank" rel="noopener noreferrer" title="A made-up brand to show in pitches"><Icon name="external" size={14} />Demo client view</a>
         <NewClient />
       </PageHeader>
       <div className="page">

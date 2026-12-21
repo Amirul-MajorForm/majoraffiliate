@@ -28,13 +28,14 @@ export type VideoItem = {
   file?: 'saved' | 'saving' | 'failed' | null; // saved copy in our bucket (client videos only)
   fileError?: string | null; // why the last save failed, if it did
   campaignId?: string | null; // tracked videos: the campaign it was made for
+  demo?: boolean; // made-up video on the demo client view: nothing to play or open
 };
 
 /**
  * Covers only. Nothing plays until someone clicks. Client videos with a saved copy play from our
  * own bucket; everything else opens TikTok's official embed player. "Open on TikTok" is always there.
  */
-export function VideoGrid({ items, empty, canManage = false }: { items: VideoItem[]; empty: string; canManage?: boolean }) {
+export function VideoGrid({ items, empty, canManage = false, share }: { items: VideoItem[]; empty: string; canManage?: boolean; share?: string }) {
   const [open, setOpen] = useState<VideoItem | null>(null);
   if (!items.length) return <div className="empty">{empty}</div>;
   return (
@@ -69,12 +70,13 @@ export function VideoGrid({ items, empty, canManage = false }: { items: VideoIte
           );
         })}
       </div>
-      {open ? <Player v={open} onClose={() => setOpen(null)} canManage={canManage} /> : null}
+      {open ? <Player v={open} onClose={() => setOpen(null)} canManage={canManage && !share} share={share} /> : null}
     </>
   );
 }
 
-function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; canManage: boolean }) {
+/** `share` is the client link's token: the client view plays saved copies through it and says nothing about our storage. */
+function Player({ v, onClose, canManage, share }: { v: VideoItem; onClose: () => void; canManage: boolean; share?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
@@ -102,9 +104,15 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
     <Dialog title={v.authorHandle ? `@${v.authorHandle}` : 'Video'} onClose={onClose} width={760}>
       <div className="row wrap" style={{ alignItems: 'flex-start', gap: 16 }}>
         <div className="player" style={{ borderRadius: 10, overflow: 'hidden' }}>
-          {v.file === 'saved' ? (
+          {v.demo ? (
+            <div style={{ position: 'relative', height: '100%' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {v.coverUrl ? <img src={v.coverUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : null}
+              <div className="small" style={{ position: 'absolute', left: 12, right: 12, bottom: 12, padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,.7)', color: '#fff', textAlign: 'center' }}>Sample video. In a live client view the creator&apos;s video plays here.</div>
+            </div>
+          ) : v.file === 'saved' ? (
             <video
-              src={`/api/videos/${v.id}/file`}
+              src={`/api/videos/${v.id}/file${share ? `?s=${encodeURIComponent(share)}` : ''}`}
               poster={v.coverUrl ?? undefined}
               controls
               autoPlay
@@ -141,11 +149,11 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
           {v.state === 'UNAVAILABLE' ? <div className="notice warn">TikTok says this video is unavailable. It may be private or removed. The record stays here.</div> : null}
           {msg ? <div className="notice info" role="status">{msg}</div> : null}
           <div className="row wrap">
-            <a className="btn pri" href={link} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} />Open on TikTok</a>
+            {v.demo ? null : <a className="btn pri" href={link} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} />Open on TikTok</a>}
             {canManage && v.tracked ? <button className="btn" onClick={recheck} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Check again'}</button> : null}
             {canManage && v.tracked ? <button className="btn danger" onClick={remove} disabled={!!busy}>Remove</button> : null}
           </div>
-          <p className="help" style={{ margin: 0 }}>
+          {share || v.demo ? null : <p className="help" style={{ margin: 0 }}>
             {v.file === 'saved'
               ? 'Playing the copy saved in our own storage.'
               : v.file === 'saving'
@@ -154,7 +162,7 @@ function Player({ v, onClose, canManage }: { v: VideoItem; onClose: () => void; 
                   ? "We couldn't save a copy of this video. TikTok's player won't play videos with TikTok Shop links on a computer, so use Open on TikTok for those."
                   : "Plays in TikTok's own player. Videos with TikTok Shop links won't play here on a computer, so use Open on TikTok for those."}
             {v.file !== 'saved' && v.fileError ? <><br />Last save attempt failed: {v.fileError}</> : null}
-          </p>
+          </p>}
         </div>
       </div>
     </Dialog>

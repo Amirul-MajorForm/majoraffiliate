@@ -218,6 +218,23 @@ model Client {
   campaigns    Campaign[]
   products     Product[]
   recruitments RecruitmentRecord[]
+  shares       ClientShare[]
+}
+
+/// A read-only link a client opens to see their campaigns and videos. No login; revoke to cut it off.
+model ClientShare {
+  id           String    @id @default(cuid())
+  clientId     String
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  token        String    @unique
+  label        String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  lastViewedAt DateTime?
+  viewCount    Int       @default(0)
+
+  @@index([clientId])
 }
 
 model Campaign {

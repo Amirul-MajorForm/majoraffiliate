@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC = ['/login', '/set-password'];
+const PUBLIC = ['/login', '/set-password', '/c']; // /c/<token> is the client's read-only view
 
 /**
  * First line of defence: page requests without a session cookie go to /login (only when REQUIRE_LOGIN=true).
