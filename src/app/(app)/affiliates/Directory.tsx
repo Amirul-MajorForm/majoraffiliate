@@ -6,6 +6,7 @@ import { affiliateOrder, affiliateWhere, filtersToQuery, parseFilters, type Filt
 import { PageHeader } from '@/components/Shell';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
+import { avatarSrc } from '@/lib/avatar-src';
 import { Caps } from '@/components/Caps';
 import { DataPill, StatusPill } from '@/components/Pill';
 import { FilterBar } from './FilterBar';
@@ -119,7 +120,7 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
             {rows.map((a) => (
               <DragTile key={a.id} id={a.id} handle={a.handle} className={`acard${a.isBlacklisted ? ' bl' : ''}${a.preferredAt ? ' pref' : ''}`}>
                 <div className="row" style={{ gap: 8 }}>
-                  <Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={36} />
+                  <Avatar src={avatarSrc(a)} name={a.displayName} handle={a.handle} size={36} />
                   <div className="grow" style={{ minWidth: 0 }}>
                     <Link href={`/affiliates/${a.id}`} className="acard-link ellipsis" title={`@${a.handle}`} style={{ display: 'block', fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>@{a.handle}</Link>
                     <div className="ellipsis muted small">{a.displayName || DASH}</div>
@@ -178,7 +179,7 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                   <tr key={a.id} className={a.isBlacklisted ? 'row-bad' : undefined}>
                     <td className="sticky-col">
                       <Link href={`/affiliates/${a.id}`} className="name-cell">
-                        <Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={30} />
+                        <Avatar src={avatarSrc(a)} name={a.displayName} handle={a.handle} size={30} />
                         <span style={{ minWidth: 0 }}>
                           <span className="ellipsis" style={{ display: 'block', maxWidth: 200 }}>@{a.handle}</span>
                           <small className="ellipsis" style={{ maxWidth: 200 }}>{a.isBlacklisted ? <span style={{ color: 'var(--bad)', fontWeight: 600 }}>Blacklisted</span> : a.displayName || DASH}</small>

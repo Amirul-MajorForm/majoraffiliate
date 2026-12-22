@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/components/client-fetch';
 import { Avatar } from '@/components/Avatar';
+import { avatarSrc } from '@/lib/avatar-src';
 import { Icon } from '@/components/Icon';
 import { VideoLinksForm } from '@/components/VideoLinksForm';
 import { Dialog } from '@/components/Dialog';
@@ -63,7 +64,7 @@ export function CampaignTools({ campaignId, products }: { campaignId: string; pr
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 520 }}>
                 {hits.map((h) => (
                   <button key={h.id} className="tile row" onClick={() => setPick(h)} style={{ gap: 10 }}>
-                    <Avatar src={h.avatarUrl} name={h.displayName} handle={h.handle} size={30} />
+                    <Avatar src={avatarSrc(h)} name={h.displayName} handle={h.handle} size={30} />
                     <span className="grow"><strong>@{h.handle}</strong> <span className="muted small">{h.displayName} · {compact(h.followers)}</span></span>
                     {h.isBlacklisted ? <span className="pill t-bad">Blacklisted</span> : null}
                   </button>
@@ -74,7 +75,7 @@ export function CampaignTools({ campaignId, products }: { campaignId: string; pr
           ) : (
             <>
               <div className="tile row" style={{ gap: 10, maxWidth: 520 }}>
-                <Avatar src={pick.avatarUrl} name={pick.displayName} handle={pick.handle} size={34} />
+                <Avatar src={avatarSrc(pick)} name={pick.displayName} handle={pick.handle} size={34} />
                 <span className="grow"><strong>@{pick.handle}</strong><div className="small muted">{pick.displayName}</div></span>
                 <button className="btn sm" onClick={() => setPick(null)}>Change</button>
               </div>

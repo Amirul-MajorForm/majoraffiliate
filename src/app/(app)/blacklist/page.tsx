@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { pageUser } from '@/lib/session';
 import { PageHeader } from '@/components/Shell';
 import { Avatar } from '@/components/Avatar';
+import { avatarSrc } from '@/lib/avatar-src';
 import { compact, date, dateTime } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Blacklist' };
@@ -29,7 +30,7 @@ export default async function BlacklistPage() {
             <tbody>
               {rows.length ? rows.map((a) => (
                 <tr key={a.id}>
-                  <td className="sticky-col"><Link href={`/affiliates/${a.id}?tab=notes`} className="name-cell"><Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={28} /><span><span style={{ display: 'block' }}>@{a.handle}</span><small>{compact(a.followers)} followers</small></span></Link></td>
+                  <td className="sticky-col"><Link href={`/affiliates/${a.id}?tab=notes`} className="name-cell"><Avatar src={avatarSrc(a)} name={a.displayName} handle={a.handle} size={28} /><span><span style={{ display: 'block' }}>@{a.handle}</span><small>{compact(a.followers)} followers</small></span></Link></td>
                   <td className="wrapcell" style={{ minWidth: 260 }}>{a.blacklistReason}</td>
                   <td>{a.blacklistedBy}</td>
                   <td>{date(a.blacklistedAt)}</td>

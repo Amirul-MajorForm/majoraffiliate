@@ -7,6 +7,7 @@ import { prisma } from '@/lib/db';
 import { pageUser } from '@/lib/session';
 import { PageHeader } from '@/components/Shell';
 import { Avatar } from '@/components/Avatar';
+import { avatarSrc } from '@/lib/avatar-src';
 import { Icon } from '@/components/Icon';
 import { ApprovalPill } from '@/components/Pill';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
@@ -94,7 +95,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                 <tr key={e.id} className={e.affiliate.isBlacklisted ? 'row-bad' : undefined}>
                   <td className="sticky-col">
                     <Link href={`/affiliates/${e.affiliate.id}?tab=work`} className="name-cell">
-                      <Avatar src={e.affiliate.avatarUrl} name={e.affiliate.displayName} handle={e.affiliate.handle} size={28} />
+                      <Avatar src={avatarSrc(e.affiliate)} name={e.affiliate.displayName} handle={e.affiliate.handle} size={28} />
                       <span><span className="ellipsis" style={{ display: 'block', maxWidth: 180 }}>@{e.affiliate.handle}</span>{e.affiliate.isBlacklisted ? <small style={{ color: 'var(--bad)', fontWeight: 600 }}><Icon name="ban" size={10} /> Blacklisted</small> : <small className="ellipsis" style={{ maxWidth: 180 }}>{e.affiliate.displayName || DASH}</small>}</span>
                     </Link>
                   </td>

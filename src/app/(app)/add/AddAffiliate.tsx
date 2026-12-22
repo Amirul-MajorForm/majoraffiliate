@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/components/client-fetch';
 import { Avatar } from '@/components/Avatar';
+import { avatarSrc } from '@/lib/avatar-src';
 import { Icon } from '@/components/Icon';
 import { compact, pct } from '@/lib/format';
 import { ScreenshotReader } from './ScreenshotReader';
@@ -59,7 +60,7 @@ export function AddAffiliate({ lookupsOn, screenshotsOn }: { lookupsOn: boolean;
       {res && (res.status === 'existing' || res.status === 'handle_changed') ? (
         <div className={`tile ${res.existing.isBlacklisted ? 'edge-bad' : 'edge-accent'}`} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="row" style={{ gap: 12 }}>
-            <Avatar src={res.existing.avatarUrl} name={res.existing.displayName} handle={res.existing.handle} size={52} />
+            <Avatar src={avatarSrc(res.existing)} name={res.existing.displayName} handle={res.existing.handle} size={52} />
             <div className="grow">
               <div style={{ fontWeight: 700 }}>@{res.existing.handle}</div>
               <div className="small muted">{res.existing.displayName} · {compact(res.existing.followers)} followers</div>

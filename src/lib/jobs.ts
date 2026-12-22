@@ -6,6 +6,7 @@ import { checkLimits, LimitError, postsInput, runActor } from './apify';
 import { HttpError } from './api';
 import { saveMissingVideoFiles } from './video-files';
 import { saveMissingCovers } from './covers';
+import { saveMissingAvatars } from './avatars';
 import { actorPostUrl } from './tiktok';
 
 export async function enqueueProfileRefresh(affiliateId: string, trigger: 'manual' | 'schedule' | 'add' | 'import', userId?: string) {
@@ -165,6 +166,7 @@ export async function tick() {
     // Saved copies of client videos next, a few per pass, ahead of the background profile schedule.
     await step('saving client videos', () => saveMissingVideoFiles());
     await step('saving covers', () => saveMissingCovers());
+    await step('saving profile photos', () => saveMissingAvatars());
     await step('scheduling profile refreshes', () => scheduleDue());
     await step('running queued jobs', () => processQueue());
   } finally {

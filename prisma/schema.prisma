@@ -81,6 +81,12 @@ model Affiliate {
   handle           String           @unique // current handle, lowercase, no @
   displayName      String?
   avatarUrl        String?
+  /// Saved copy of the profile photo in our bucket (TikTok's links expire), and the link it came from.
+  avatarKey        String?
+  avatarSrc        String?
+  /// The link last tried and how many tries it has had, so a new link gets fresh tries.
+  avatarTried      String?
+  avatarAttempts   Int              @default(0)
   bio              String?
   followers        Int?
   following        Int?

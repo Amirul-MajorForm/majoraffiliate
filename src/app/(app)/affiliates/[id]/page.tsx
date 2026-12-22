@@ -8,6 +8,7 @@ import { OPEN_USER, hidePersonalWhenOpen } from '@/lib/auth';
 import { whatsappLink } from '@/lib/whatsapp';
 import { PageHeader } from '@/components/Shell';
 import { Avatar } from '@/components/Avatar';
+import { avatarSrc } from '@/lib/avatar-src';
 import { Caps } from '@/components/Caps';
 import { Icon } from '@/components/Icon';
 import { ApprovalPill, DataPill, StatusPill } from '@/components/Pill';
@@ -95,7 +96,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           </div>
         ) : null}
         <div className="card pad row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
-          <Avatar src={a.avatarUrl} name={a.displayName} handle={a.handle} size={72} />
+          <Avatar src={avatarSrc(a)} name={a.displayName} handle={a.handle} size={72} />
           <div className="grow" style={{ minWidth: 220, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="row wrap">
               <h2 style={{ fontSize: 20 }}>{a.displayName || `@${a.handle}`}</h2>
