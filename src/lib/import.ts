@@ -53,7 +53,7 @@ const COLS: [string, RegExp][] = [
   ['productInterest', /(interested in the following product|which .* would you be interested|interested in promoting)/i],
 ];
 
-function mapHeader(cells: string[]): Record<string, number> {
+export function mapHeader(cells: string[]): Record<string, number> {
   const out: Record<string, number> = {};
   cells.forEach((raw, i) => {
     const h = raw.trim();
