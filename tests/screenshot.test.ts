@@ -64,9 +64,26 @@ describe('screenshot reading', () => {
     parse.mockRejectedValueOnce(new Error('overloaded'));
     let res = await POST(upload(cookie, png()), undefined as never);
     expect(res.status).toBe(502);
-    expect((await res.json()).error).toMatch(/Try again, or type the handle in/);
+    expect((await res.json()).error).toMatch(/busy right now/);
     parse.mockResolvedValueOnce({ stop_reason: 'refusal', parsed_output: null });
     res = await POST(upload(cookie, png()), undefined as never);
     expect((await res.json()).error).toMatch(/declined/);
+  });
+
+  it('says which setting to fix when the API call fails', async () => {
+    const { explain } = await import('@/lib/screenshot');
+    const apiErr = (status: number, message: string) => Object.assign(new Error(message), { status });
+    expect(explain(apiErr(401, '401 invalid x-api-key'))).toMatch(/ANTHROPIC_API_KEY .* not valid/);
+    expect(explain(apiErr(400, '400 Your credit balance is too low'))).toMatch(/no credit/);
+    expect(explain(apiErr(429, '429 rate limited'))).toMatch(/rate limit/);
+    expect(explain(new Error('socket hang up'))).toMatch(/Try again, or type the handle in/);
+  });
+
+  it('tells the model how to read a LIVE profile card', async () => {
+    const { cookie } = await makeUser();
+    await POST(upload(cookie, png()), undefined as never);
+    const sent = JSON.stringify(parse.mock.calls.at(-1));
+    expect(sent).toMatch(/LIVE/);
+    expect(sent).toMatch(/smaller grey/);
   });
 });
