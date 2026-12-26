@@ -116,15 +116,16 @@ model Affiliate {
   preferredAt     DateTime? // set when the team marks this creator as preferred
   blacklistedBy   String?
 
-  handles      AffiliateHandle[]
-  snapshots    ProfileSnapshot[]
-  posts        PublicPost[]
-  engagements  Engagement[]
-  videos       TrackedVideo[]
-  recruitments RecruitmentRecord[]
-  blacklist    BlacklistEvent[]
-  contacts     RestrictedContact[]
-  jobs         RefreshJob[]
+  handles       AffiliateHandle[]
+  snapshots     ProfileSnapshot[]
+  posts         PublicPost[]
+  engagements   Engagement[]
+  videos        TrackedVideo[]
+  recruitments  RecruitmentRecord[]
+  blacklist     BlacklistEvent[]
+  contacts      RestrictedContact[]
+  jobs          RefreshJob[]
+  formResponses FormResponse[]
 
   @@index([followers])
   @@index([engagementRate])
@@ -225,6 +226,7 @@ model Client {
   products     Product[]
   recruitments RecruitmentRecord[]
   shares       ClientShare[]
+  forms        Form[]
 }
 
 /// A read-only link a client opens to see their campaigns and videos. No login; revoke to cut it off.
@@ -259,6 +261,7 @@ model Campaign {
   engagements Engagement[]
   videos      TrackedVideo[]
   products    CampaignProduct[]
+  forms       Form[]
 
   @@unique([clientId, name])
 }
@@ -387,12 +390,12 @@ model TrackedVideo {
 // Recruitment form answers and the team's approval decision.
 // "Not approved" here is a recruitment decision, not a blacklist.
 model RecruitmentRecord {
-  id               String    @id @default(cuid())
-  sourceKey        String    @unique // stable identity for idempotent imports
+  id               String         @id @default(cuid())
+  sourceKey        String         @unique // stable identity for idempotent imports
   affiliateId      String
-  affiliate        Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  affiliate        Affiliate      @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
   clientId         String?
-  client           Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  client           Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
   drive            String // e.g. the form or sheet tab
   submittedAt      DateTime?
   approval         Approval?
@@ -401,9 +404,10 @@ model RecruitmentRecord {
   productInterest  String?
   livestreamAnswer String?
   videoAnswer      String?
-  manualFields     String[]  @default([])
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  manualFields     String[]       @default([])
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  formResponses    FormResponse[]
 }
 
 // Personal details from forms. Admin only, never shown in lists or search.
@@ -485,4 +489,45 @@ model ImportRowLink {
 
   @@unique([batchId, sheet, row, entityType, entityId])
   @@index([entityType, entityId])
+}
+
+/// A sign-up form the team builds and shares as a public link (/f/<token>).
+/// Answers flow into the directory, the client's sign-ups and the campaign.
+model Form {
+  id          String         @id @default(cuid())
+  token       String         @unique
+  title       String
+  description String?
+  thankYou    String?
+  fields      Json // FormField[] (src/lib/forms-shared.ts)
+  clientId    String?
+  client      Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  campaignId  String?
+  campaign    Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  closedAt    DateTime?
+  createdById String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  responses   FormResponse[]
+
+  @@index([clientId])
+}
+
+/// One submission. Name, WhatsApp and address are NOT kept here: they go to RestrictedContact only.
+model FormResponse {
+  id            String             @id @default(cuid())
+  formId        String
+  form          Form               @relation(fields: [formId], references: [id], onDelete: Cascade)
+  affiliateId   String?
+  affiliate     Affiliate?         @relation(fields: [affiliateId], references: [id], onDelete: SetNull)
+  recruitmentId String?
+  recruitment   RecruitmentRecord? @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+  handle        String
+  campaignId    String? // the campaign the creator was added to, if any
+  answers       Json // { id, label, value }[] as asked at the time
+  ipHash        String? // for limiting repeat submissions; never the address itself
+  createdAt     DateTime           @default(now())
+
+  @@index([formId, createdAt])
+  @@index([ipHash, createdAt])
 }

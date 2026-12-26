@@ -118,7 +118,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             </div>
           </div>
           <div className="small muted src-meta">
-            <div>Source: {a.lastRefreshedAt ? 'TikTok via Apify' : a.source === 'import' ? 'Workbook import' : a.source === 'seed' ? 'Demo data' : 'Added by hand'}</div>
+            <div>Source: {a.lastRefreshedAt ? 'TikTok via Apify' : a.source === 'import' ? 'Workbook import' : a.source === 'form' ? 'Sign-up form' : a.source === 'seed' ? 'Demo data' : 'Added by hand'}</div>
             <div>Updated {ago(a.lastRefreshedAt)}</div>
             {a.nextRefreshAt ? <div>Next refresh {date(a.nextRefreshAt)}</div> : null}
             {jobActive ? <div style={{ color: 'var(--info)' }}>Refresh in progress</div> : null}

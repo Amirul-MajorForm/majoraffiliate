@@ -337,6 +337,7 @@ export async function mergeAffiliates(keepId: string, dropId: string) {
     }
     await tx.trackedVideo.updateMany({ where: { affiliateId: dropId }, data: { affiliateId: keepId } });
     await tx.recruitmentRecord.updateMany({ where: { affiliateId: dropId }, data: { affiliateId: keepId } });
+    await tx.formResponse.updateMany({ where: { affiliateId: dropId }, data: { affiliateId: keepId } });
     await tx.restrictedContact.updateMany({ where: { affiliateId: dropId }, data: { affiliateId: keepId } });
     await tx.blacklistEvent.updateMany({ where: { affiliateId: dropId }, data: { affiliateId: keepId } });
     await tx.affiliateHandle.updateMany({ where: { affiliateId: dropId }, data: { affiliateId: keepId } });
