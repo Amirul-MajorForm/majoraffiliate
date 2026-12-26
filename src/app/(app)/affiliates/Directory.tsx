@@ -14,6 +14,7 @@ import { ScrollKeeper } from './ScrollKeeper';
 import { RefreshNeeded } from './RefreshNeeded';
 import { CapabilitySelect, DragTile, TileBlacklist, TilePreferred } from './TileControls';
 import { NEEDS_LOOKUP } from '@/lib/affiliates';
+import { profileUrl } from '@/lib/tiktok';
 import { config } from '@/lib/config';
 import { ago, compact, pct, DASH } from '@/lib/format';
 
@@ -23,6 +24,12 @@ const WORKED = new Set(['PENDING_CONTENT', 'CONTENT_POSTED']);
 const ER_LABEL = 'Avg. engagement / followers (last 12 videos)';
 
 type SP = Record<string, string | string[] | undefined>;
+
+/** Opens the creator's own TikTok page in a new tab. */
+function TikTokLink({ handle }: { handle: string }) {
+  const label = `Open @${handle} on TikTok`;
+  return <a className="btn sm icon-btn tile-ctl" href={profileUrl(handle)} target="_blank" rel="noopener noreferrer" title={label} aria-label={label}><Icon name="tiktok" size={13} /></a>;
+}
 
 /** The creator directory. Shared by Affiliates and Preferred (which only shows preferred creators). */
 export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/preferred' }) {
@@ -130,6 +137,7 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                 <div className="row" style={{ gap: 0 }}>
                   <div className="grow"><div className="lbl">Followers</div><div className="kpi-sm">{compact(a.followers)}</div></div>
                   <div className="grow" title={ER_LABEL}><div className="lbl">Eng. rate</div><div className="kpi-sm">{pct(a.engagementRate)}</div></div>
+                  <TikTokLink handle={a.handle} />
                 </div>
                 <div className="row" style={{ gap: 5 }}>
                   <CapabilitySelect id={a.id} handle={a.handle} live={a.canLivestream} video={a.canVideo} />
@@ -178,6 +186,7 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                 {rows.map((a) => (
                   <tr key={a.id} className={a.isBlacklisted ? 'row-bad' : undefined}>
                     <td className="sticky-col">
+                      <span className="row" style={{ gap: 10, justifyContent: 'space-between' }}>
                       <Link href={`/affiliates/${a.id}`} className="name-cell">
                         <Avatar src={avatarSrc(a)} name={a.displayName} handle={a.handle} size={30} />
                         <span style={{ minWidth: 0 }}>
@@ -185,6 +194,8 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                           <small className="ellipsis" style={{ maxWidth: 200 }}>{a.isBlacklisted ? <span style={{ color: 'var(--bad)', fontWeight: 600 }}>Blacklisted</span> : a.displayName || DASH}</small>
                         </span>
                       </Link>
+                      <TikTokLink handle={a.handle} />
+                      </span>
                     </td>
                     <td className="num">{compact(a.followers)}</td>
                     <td className="num" title={a.engagementSample ? `Last ${a.engagementSample} videos` : undefined}>{pct(a.engagementRate)}</td>
