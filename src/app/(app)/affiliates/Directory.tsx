@@ -12,11 +12,11 @@ import { DataPill, StatusPill } from '@/components/Pill';
 import { FilterBar } from './FilterBar';
 import { ScrollKeeper } from './ScrollKeeper';
 import { RefreshNeeded } from './RefreshNeeded';
-import { CapabilitySelect, DragTile, TileBlacklist, TilePreferred } from './TileControls';
+import { CapabilitySelect, DragTile, MoneyCell, TileBlacklist, TilePreferred } from './TileControls';
 import { NEEDS_LOOKUP } from '@/lib/affiliates';
 import { profileUrl } from '@/lib/tiktok';
 import { config } from '@/lib/config';
-import { ago, compact, pct, DASH } from '@/lib/format';
+import { ago, compact, money, pct, DASH } from '@/lib/format';
 
 /** Engagement statuses that count as having worked with a client. */
 const WORKED = new Set(['PENDING_CONTENT', 'CONTENT_POSTED']);
@@ -45,7 +45,7 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
       orderBy: affiliateOrder(f),
       take: f.take,
       select: {
-        id: true, handle: true, displayName: true, avatarUrl: true, followers: true, engagementRate: true, engagementSample: true, avgViews: true,
+        id: true, handle: true, displayName: true, avatarUrl: true, followers: true, engagementRate: true, engagementSample: true, avgViews: true, talentFee: true, gmv: true,
         canLivestream: true, canVideo: true, isBlacklisted: true, preferredAt: true, blacklistReason: true, enrichmentStatus: true, lastActivityAt: true, lastRefreshedAt: true,
         _count: { select: { videos: true, engagements: true } },
         engagements: { orderBy: { updatedAt: 'desc' }, select: { status: true, campaign: { select: { name: true, client: { select: { name: true } } } } } },
@@ -139,6 +139,12 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                   <div className="grow" title={ER_LABEL}><div className="lbl">Eng. rate</div><div className="kpi-sm">{pct(a.engagementRate)}</div></div>
                   <TikTokLink handle={a.handle} />
                 </div>
+                {a.talentFee != null || a.gmv != null || f.sort === 'fee' || f.sort === 'gmv' ? (
+                  <div className="row" style={{ gap: 0 }}>
+                    <div className="grow"><div className="lbl">Talent fee</div><div className="small" style={{ fontWeight: 600 }}>{money(a.talentFee)}</div></div>
+                    <div className="grow"><div className="lbl">GMV</div><div className="small" style={{ fontWeight: 600 }}>{money(a.gmv)}</div></div>
+                  </div>
+                ) : null}
                 <div className="row" style={{ gap: 5 }}>
                   <CapabilitySelect id={a.id} handle={a.handle} live={a.canLivestream} video={a.canVideo} />
                   <TilePreferred id={a.id} handle={a.handle} preferred={!!a.preferredAt} />
@@ -174,6 +180,8 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                   {sortLink('name', 'Creator')}
                   {sortLink('followers', 'Followers', true)}
                   {sortLink('engagement', 'Eng. rate', true)}
+                  {sortLink('fee', 'Talent fee', true)}
+                  {sortLink('gmv', 'GMV', true)}
                   <th className="num hide-sm">Avg. views</th>
                   <th>Capability</th>
                   <th>Latest client work</th>
@@ -199,6 +207,8 @@ export async function Directory({ sp, base }: { sp: SP; base: '/affiliates' | '/
                     </td>
                     <td className="num">{compact(a.followers)}</td>
                     <td className="num" title={a.engagementSample ? `Last ${a.engagementSample} videos` : undefined}>{pct(a.engagementRate)}</td>
+                    <td className="num"><MoneyCell key={`f${a.talentFee}`} id={a.id} field="talentFee" label={`Talent fee for @${a.handle}`} value={a.talentFee} /></td>
+                    <td className="num"><MoneyCell key={`g${a.gmv}`} id={a.id} field="gmv" label={`GMV for @${a.handle}`} value={a.gmv} /></td>
                     <td className="num hide-sm">{compact(a.avgViews)}</td>
                     <td><Caps live={a.canLivestream} video={a.canVideo} /></td>
                     <td>{a.engagements[0] ? <span className="row"><StatusPill status={a.engagements[0].status} /><span className="ellipsis" style={{ maxWidth: 200 }} title={engLine(a) ?? undefined}>{engLine(a)}</span></span> : a.recruitments.length ? <span className="row"><span className="pill t-neutral">Signed up</span><span className="ellipsis" style={{ maxWidth: 200 }}>{a.recruitments.map((r) => r.client?.name).filter(Boolean).join(', ')}</span></span> : <span className="muted">{DASH}</span>}</td>

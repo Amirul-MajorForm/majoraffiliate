@@ -7,7 +7,7 @@ import { Dialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
 import { VideoLinksForm } from '@/components/VideoLinksForm';
 import { BlacklistDialog } from '@/components/BlacklistDialog';
-import { STATUS_LABEL } from '@/lib/format';
+import { money, parseMoney, STATUS_LABEL } from '@/lib/format';
 
 export function ProfileActions({ id, handle, jobActive }: { id: string; handle: string; jobActive: boolean }) {
   const router = useRouter();
@@ -61,20 +61,26 @@ const triOpts: [string, string][] = [['', 'Unknown'], ['yes', 'Yes'], ['no', 'No
 const tri = (v: boolean | null) => (v == null ? '' : v ? 'yes' : 'no');
 const untri = (s: string) => (s === '' ? null : s === 'yes');
 
-export function EditProfile(p: { id: string; displayName: string | null; canLivestream: boolean | null; canVideo: boolean | null; notes: string | null; manualFields: string[] }) {
+export function EditProfile(p: { id: string; displayName: string | null; canLivestream: boolean | null; canVideo: boolean | null; talentFee: number | null; gmv: number | null; notes: string | null; manualFields: string[] }) {
   const router = useRouter();
   const [name, setName] = useState(p.displayName ?? '');
   const [live, setLive] = useState(tri(p.canLivestream));
   const [vid, setVid] = useState(tri(p.canVideo));
+  const [fee, setFee] = useState(p.talentFee == null ? '' : money(p.talentFee));
+  const [gmv, setGmv] = useState(p.gmv == null ? '' : money(p.gmv));
   const [notes, setNotes] = useState(p.notes ?? '');
   const [state, setState] = useState<'' | 'saving' | 'saved' | string>('');
-  const dirty = name !== (p.displayName ?? '') || live !== tri(p.canLivestream) || vid !== tri(p.canVideo) || notes !== (p.notes ?? '');
+  const dirty = name !== (p.displayName ?? '') || live !== tri(p.canLivestream) || vid !== tri(p.canVideo) || parseMoney(fee) !== p.talentFee || parseMoney(gmv) !== p.gmv || notes !== (p.notes ?? '');
   async function save() {
+    const newFee = parseMoney(fee), newGmv = parseMoney(gmv);
+    if (newFee === undefined || newGmv === undefined) return setState('Enter amounts as numbers, for example 1200 or 1.5k.');
     setState('saving');
     const patch: Record<string, unknown> = {};
     if (name !== (p.displayName ?? '')) patch.displayName = name.trim() || null;
     if (live !== tri(p.canLivestream)) patch.canLivestream = untri(live);
     if (vid !== tri(p.canVideo)) patch.canVideo = untri(vid);
+    if (newFee !== p.talentFee) patch.talentFee = newFee;
+    if (newGmv !== p.gmv) patch.gmv = newGmv;
     if (notes !== (p.notes ?? '')) patch.notes = notes || null;
     try {
       await api(`/api/affiliates/${p.id}`, { method: 'PATCH', body: patch });
@@ -89,6 +95,10 @@ export function EditProfile(p: { id: string; displayName: string | null; canLive
       <div className="row wrap" style={{ gap: 16 }}>
         <TriField label="Does livestreams" value={live} onChange={setLive} />
         <TriField label="Makes videos" value={vid} onChange={setVid} />
+      </div>
+      <div className="row wrap" style={{ gap: 16 }}>
+        <label className="field"><span className="lbl">Talent fee</span><input className="input" style={{ width: 140 }} value={fee} onChange={(e) => setFee(e.target.value)} placeholder="e.g. 500" /></label>
+        <label className="field"><span className="lbl">GMV</span><input className="input" style={{ width: 140 }} value={gmv} onChange={(e) => setGmv(e.target.value)} placeholder="e.g. 12k" /></label>
       </div>
       <label className="field"><span className="lbl">Notes</span><textarea className="textarea" rows={8} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Rates, how they like to be contacted, what worked before…" /></label>
       <span className="help">Fields you edit here are kept when a workbook is imported again{p.manualFields.length ? ` (kept so far: ${p.manualFields.join(', ')})` : ''}.</span>

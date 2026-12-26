@@ -360,3 +360,4 @@ body.tile-dragging .sb-drop { outline: 1.5px dashed var(--sb-accent); outline-of
 .fb-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 .fb-add { position: sticky; top: 76px; z-index: 4; box-shadow: 0 6px 16px rgb(0 0 0 / .08); }
 @media (max-width: 1100px), (max-height: 760px) { .fb-add { position: static; box-shadow: none; } }
+.input.money-input { width: 92px; height: 28px; font-size: 12px; text-align: right; }

@@ -58,6 +58,10 @@ export function FilterBar({ filters, clients, campaigns, products }: { filters: 
           <option value="followers:asc">Fewest followers</option>
           <option value="engagement:desc">Highest engagement</option>
           <option value="engagement:asc">Lowest engagement</option>
+          <option value="fee:asc">Lowest talent fee</option>
+          <option value="fee:desc">Highest talent fee</option>
+          <option value="gmv:desc">Highest GMV</option>
+          <option value="gmv:asc">Lowest GMV</option>
           <option value="recent:desc">Most recent activity</option>
           <option value="name:asc">Name A to Z</option>
           <option value="name:desc">Name Z to A</option>

@@ -15,7 +15,7 @@ export type Filters = {
   bl: '' | 'include' | 'only';
   data: '' | 'stale' | 'novideos';
   pref: '' | 'only';
-  sort: 'followers' | 'engagement' | 'recent' | 'name';
+  sort: 'followers' | 'engagement' | 'recent' | 'name' | 'fee' | 'gmv';
   dir: 'asc' | 'desc';
   view: 'gallery' | 'list';
   take: number;
@@ -60,7 +60,7 @@ export function parseFilters(sp: SP): Filters {
     bl: (['include', 'only'].includes(bl) ? bl : '') as Filters['bl'],
     data: (['stale', 'novideos'].includes(data) ? data : '') as Filters['data'],
     pref: pick(sp, 'pref') === 'only' ? 'only' : '',
-    sort: (['followers', 'engagement', 'recent', 'name'].includes(sort) ? sort : 'followers') as Filters['sort'],
+    sort: (['followers', 'engagement', 'recent', 'name', 'fee', 'gmv'].includes(sort) ? sort : 'followers') as Filters['sort'],
     dir: pick(sp, 'dir') === 'asc' ? 'asc' : pick(sp, 'dir') === 'desc' ? 'desc' : sort === 'name' ? 'asc' : 'desc',
     view: pick(sp, 'view') === 'list' ? 'list' : 'gallery',
     take: Math.min(Math.max(parseInt(pick(sp, 'take') || '48', 10) || 48, 12), 500),
@@ -124,6 +124,10 @@ export function affiliateOrder(f: Filters): Prisma.AffiliateOrderByWithRelationI
       return [{ engagementRate: { sort: f.dir, ...nulls } }, { handle: 'asc' }];
     case 'recent':
       return [{ lastActivityAt: { sort: f.dir, ...nulls } }, { handle: 'asc' }];
+    case 'fee':
+      return [{ talentFee: { sort: f.dir, ...nulls } }, { handle: 'asc' }];
+    case 'gmv':
+      return [{ gmv: { sort: f.dir, ...nulls } }, { handle: 'asc' }];
     case 'name':
       return [{ handle: f.dir }];
     default:
