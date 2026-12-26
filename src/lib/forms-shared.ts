@@ -6,9 +6,13 @@ export type FieldKind =
   | 'handle' | 'name' | 'whatsapp' | 'address' | 'capability' | 'product' | 'videos' // flow into the app
   | 'short' | 'long' | 'single' | 'multi' | 'dropdown' | 'date'; // kept with the response
 
-export type FormField = { id: string; kind: FieldKind; label: string; help?: string; required: boolean; options?: string[] };
+export type FormField = { id: string; kind: FieldKind; label: string; help?: string; required: boolean; options?: string[]; image?: string };
 export type AnswerValue = string | string[];
 export type SavedAnswer = { id: string; label: string; value: AnswerValue };
+
+/** A question's photo: the ID of a file saved by /api/form-images. */
+export const FORM_IMAGE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const formImageSrc = (id: string) => `/api/form-images/${id}`;
 
 export const LIVE_OPTION = 'Livestreaming';
 export const VIDEO_OPTION = 'Short videos';
@@ -49,6 +53,7 @@ const Field = z.object({
   help: z.string().trim().max(500).optional(),
   required: z.boolean(),
   options: z.array(z.string().trim().min(1).max(200)).max(60).optional(),
+  image: z.string().regex(FORM_IMAGE_ID).optional(),
 });
 
 /** Checks the questions of a form being saved. */
@@ -57,7 +62,7 @@ export function parseFields(raw: unknown): { ok: true; fields: FormField[] } | {
   if (!r.success) return { ok: false, error: r.error.issues[0]?.message ?? 'Some questions are not valid.' };
   const fields = r.data.map((f): FormField => {
     const options = f.kind === 'capability' ? [LIVE_OPTION, VIDEO_OPTION] : hasOptions(f.kind) ? [...new Set(f.options ?? [])] : undefined;
-    return { id: f.id, kind: f.kind, label: f.label, ...(f.help ? { help: f.help } : {}), required: f.kind === 'handle' || f.required, ...(options ? { options } : {}) };
+    return { id: f.id, kind: f.kind, label: f.label, ...(f.help ? { help: f.help } : {}), required: f.kind === 'handle' || f.required, ...(options ? { options } : {}), ...(f.image ? { image: f.image } : {}) };
   });
   if (new Set(fields.map((f) => f.id)).size !== fields.length) return { ok: false, error: 'Two questions share the same ID. Remove one and add it again.' };
   if (!fields.some((f) => f.kind === 'handle')) return { ok: false, error: 'The TikTok handle question is needed: it links each answer to a creator.' };

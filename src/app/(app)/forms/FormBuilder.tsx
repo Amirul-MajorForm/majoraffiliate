@@ -1,10 +1,12 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/components/client-fetch';
 import { FormView } from '@/components/FormView';
 import { Icon } from '@/components/Icon';
 import { CUSTOM, hasOptions, KINDS, LINKED, newField, STARTER_FIELDS, type FieldKind, type FormField } from '@/lib/forms-shared';
+
+import { QuestionPhoto } from './QuestionPhoto';
 
 export type ClientOption = { id: string; name: string; campaigns: string[] };
 export type FormDraft = { title: string; description: string; thankYou: string; clientId: string; campaign: string; fields: FormField[] };
@@ -19,13 +21,26 @@ export function FormBuilder({ id, initial, clients }: { id?: string; initial?: F
   const [saved, setSaved] = useState(false);
 
   const patch = (p: Partial<FormDraft>) => { setD((c) => ({ ...c, ...p })); setSaved(false); };
-  const setField = (fid: string, p: Partial<FormField>) => patch({ fields: d.fields.map((f) => (f.id === fid ? { ...f, ...p } : f)) });
+  const setField = (fid: string, p: Partial<FormField>) => { setD((c) => ({ ...c, fields: c.fields.map((f) => (f.id === fid ? { ...f, ...p } : f)) })); setSaved(false); };
   const move = (i: number, by: number) => {
     const fields = [...d.fields];
     [fields[i], fields[i + by]] = [fields[i + by], fields[i]];
     patch({ fields });
   };
-  const add = (kind: FieldKind) => patch({ fields: [...d.fields, newField(kind, `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)] });
+  // A new question goes to the end; bring it into view, ready to type.
+  const [added, setAdded] = useState('');
+  const add = (kind: FieldKind) => {
+    const f = newField(kind, `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+    patch({ fields: [...d.fields, f] });
+    setAdded(f.id);
+  };
+  useEffect(() => {
+    if (!added) return;
+    const el = document.getElementById(`b-${added}`);
+    el?.closest('section')?.scrollIntoView({ block: 'end' });
+    (el as HTMLInputElement | null)?.focus({ preventScroll: true });
+    (el as HTMLInputElement | null)?.select();
+  }, [added]);
   const client = clients.find((c) => c.id === d.clientId);
   const unusedLinked = LINKED.filter((k) => !d.fields.some((f) => f.kind === k));
   const isNewCampaign = !!client && !!d.campaign.trim() && !client.campaigns.some((c) => c.toLowerCase() === d.campaign.trim().toLowerCase());
@@ -67,6 +82,12 @@ export function FormBuilder({ id, initial, clients }: { id?: string; initial?: F
             Only your team sees these. {id ? 'Changes apply to answers that come in from now on.' : 'Everyone who fills in the form is added here.'}
           </p>
         </section>
+        <section className="card pad fb-q fb-add">
+          <h2 style={{ fontSize: 15 }}>Add a question</h2>
+          {unusedLinked.length ? (<><span className="help">Fills in the app for you</span><div className="row wrap">{unusedLinked.map((k) => <button type="button" key={k} className="btn sm" onClick={() => add(k)}><Icon name="plus" size={12} />{KINDS[k].name}</button>)}</div></>) : null}
+          <span className="help">Your own questions</span>
+          <div className="row wrap">{CUSTOM.map((k) => <button type="button" key={k} className="btn sm" onClick={() => add(k)}><Icon name="plus" size={12} />{KINDS[k].name}</button>)}</div>
+        </section>
         {d.fields.map((f, i) => (
           <section key={f.id} className="card pad fb-q" aria-label={`Question ${i + 1}`}>
             <div className="row">
@@ -75,25 +96,20 @@ export function FormBuilder({ id, initial, clients }: { id?: string; initial?: F
               <button type="button" className="btn sm icon-btn" onClick={() => move(i, 1)} disabled={i === d.fields.length - 1} aria-label="Move down"><Icon name="down" size={13} /></button>
               {f.kind !== 'handle' ? <button type="button" className="btn sm icon-btn danger" onClick={() => patch({ fields: d.fields.filter((x) => x.id !== f.id) })} aria-label="Remove question"><Icon name="trash" size={13} /></button> : null}
             </div>
-            <input className="input" value={f.label} maxLength={300} onChange={(e) => setField(f.id, { label: e.target.value })} aria-label="Question" />
+            <input id={`b-${f.id}`} className="input" value={f.label} maxLength={300} onChange={(e) => setField(f.id, { label: e.target.value })} aria-label="Question" />
             <input className="input" value={f.help ?? ''} maxLength={500} onChange={(e) => setField(f.id, { help: e.target.value })} placeholder="Help text (optional)" aria-label="Help text" />
             {hasOptions(f.kind) && f.kind !== 'capability' ? (
               <label className="field"><span className="small">Options, one per line</span>
                 <textarea className="textarea" rows={Math.min(8, Math.max(3, (f.options?.length ?? 0) + 1))} value={f.options?.join('\n') ?? ''} onChange={(e) => setField(f.id, { options: e.target.value.split('\n') })} />
               </label>
             ) : null}
+            <QuestionPhoto image={f.image} onChange={(image) => setField(f.id, { image })} />
             <div className="row wrap">
               <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={f.required} disabled={f.kind === 'handle'} onChange={(e) => setField(f.id, { required: e.target.checked })} />Required</label>
               {KINDS[f.kind].goes ? <span className="help">{f.kind === 'handle' ? 'Always asked. ' : ''}Goes to: {KINDS[f.kind].goes}</span> : null}
             </div>
           </section>
         ))}
-        <section className="card pad fb-q">
-          <h2 style={{ fontSize: 15 }}>Add a question</h2>
-          {unusedLinked.length ? (<><span className="help">Fills in the app for you</span><div className="row wrap">{unusedLinked.map((k) => <button type="button" key={k} className="btn sm" onClick={() => add(k)}><Icon name="plus" size={12} />{KINDS[k].name}</button>)}</div></>) : null}
-          <span className="help">Your own questions</span>
-          <div className="row wrap">{CUSTOM.map((k) => <button type="button" key={k} className="btn sm" onClick={() => add(k)}><Icon name="plus" size={12} />{KINDS[k].name}</button>)}</div>
-        </section>
         {err ? <div className="notice error" role="alert">{err}</div> : null}
         <div className="row"><button type="button" className="btn pri" onClick={save} disabled={busy || !d.title.trim()}>{busy ? 'Saving…' : id ? 'Save changes' : 'Create form'}</button>{saved ? <span className="small" style={{ color: 'var(--good)' }} role="status">Saved</span> : null}</div>
       </div>

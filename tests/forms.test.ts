@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { proxy } from '@/proxy';
@@ -12,6 +12,9 @@ vi.mock('@/lib/jobs', async (orig) => ({ ...(await orig<typeof import('@/lib/job
 import { POST as create } from '@/app/api/forms/route';
 import { DELETE, PATCH, PUT } from '@/app/api/forms/[id]/route';
 import { PATCH as decide } from '@/app/api/forms/responses/[id]/route';
+import { POST as photoPOST } from '@/app/api/form-images/route';
+import { GET as photoGET } from '@/app/api/form-images/[id]/route';
+import { setStoreForTests } from '@/lib/storage';
 import { POST as submit } from '@/app/api/f/[token]/route';
 
 const F = (kind: FieldKind, extra: Partial<FormField> = {}) => ({ ...newField(kind, kind), ...extra });
@@ -49,6 +52,36 @@ describe('form questions', () => {
     expect(Object.keys(checkAnswers(fields, {}).errors)).toEqual(['handle', 'single']);
     expect(Object.keys(checkAnswers(fields, { handle: 'a', single: 'Other', date: 'soon', multi: ['nope'] }).errors)).toEqual(['single', 'date', 'multi']);
     expect(checkAnswers(fields, { handle: ' a ', single: 'Option 1', extra: 'x' })).toEqual({ answers: { handle: 'a', single: 'Option 1' }, errors: {} });
+  });
+});
+
+describe('question photos', () => {
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const upload = (bytes: Uint8Array, c?: string) => {
+    const form = new FormData();
+    form.append('file', new File([bytes as BlobPart], 'x.jpg', { type: 'image/jpeg' }));
+    return photoPOST(new Request('http://localhost:3000/api/form-images', { method: 'POST', body: form, headers: c ? { cookie: c } : {} }), undefined as never);
+  };
+  afterEach(() => setStoreForTests(undefined));
+
+  it('saves real images for signed-in people, and shows them to anyone with the form', async () => {
+    const files = new Map<string, string>();
+    setStoreForTests({ put: async (k, _b, t) => void files.set(k, t), signedUrl: async (k) => `https://bucket.test/${k}`, remove: async () => {} });
+    expect((await upload(jpg)).status).toBe(401);
+    expect((await upload(new TextEncoder().encode('<svg onload="x"/>'), cookie)).status).toBe(400);
+    const { id } = await (await upload(jpg, cookie)).json();
+    expect([...files]).toEqual([[`forms/${id}`, 'image/jpeg']]);
+    const res = await photoGET(req(`/api/form-images/${id}`), ctx(id));
+    expect(res.headers.get('location')).toBe(`https://bucket.test/forms/${id}`);
+    expect((await photoGET(req('/api/form-images/x'), ctx('../videos/1.mp4'))).status).toBe(404);
+    const made = await setup({ fields: [F('handle', { image: id })] });
+    expect((await prisma.form.findUniqueOrThrow({ where: { id: made.id } })).fields).toMatchObject([{ kind: 'handle', image: id }]);
+    expect(parseFields([F('handle', { image: 'https://evil.test/x.png' })]).ok).toBe(false);
+  });
+
+  it('says so when no bucket is connected', async () => {
+    setStoreForTests(null);
+    expect((await upload(jpg, cookie)).status).toBe(503);
   });
 });
 

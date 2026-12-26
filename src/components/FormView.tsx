@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { hasOptions, picksMany, type AnswerValue, type FormField } from '@/lib/forms-shared';
+import { formImageSrc, hasOptions, picksMany, type AnswerValue, type FormField } from '@/lib/forms-shared';
 
 type Props = { title: string; description: string | null; thankYou: string | null; fields: FormField[]; token?: string };
 
@@ -70,6 +70,8 @@ function Question({ f, value, error, set, preview }: { f: FormField; value?: Ans
     <div className={`card ff-card${error ? ' ff-bad' : ''}`} id={id} role={group ? 'group' : undefined} aria-labelledby={group ? `${id}-l` : undefined} aria-describedby={group ? described : undefined}>
       {group ? <div className="ff-label" id={`${id}-l`}>{title}</div> : <label className="ff-label" htmlFor={`${id}-i`}>{title}</label>}
       {f.help ? <div className="ff-help" id={`${id}-h`}>{f.help}</div> : null}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {f.image ? <img className="ff-photo" src={formImageSrc(f.image)} alt={`Photo for: ${f.label}`} /> : null}
       {group ? (
         <div className="ff-options">
           {f.options?.map((o) => (

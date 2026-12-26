@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { api } from '@/components/client-fetch';
+import { shrinkImage } from '@/components/shrink-image';
 import { Icon } from '@/components/Icon';
 
 type Profile = { isProfile: boolean; handle: string | null; displayName: string | null; followersText: string | null; note: string | null };
@@ -10,25 +11,6 @@ type Item = { key: string; name: string; state: 'reading' | 'done' | 'error'; pr
 
 const MAX_FILES = 10;
 const MAX_EDGE = 1568; // larger images are scaled down by the API anyway, so shrink first: faster upload, same result
-
-/** Shrinks a screenshot in the browser and returns it as a JPEG. Falls back to the original file if the browser can't. */
-async function shrink(file: File): Promise<Blob> {
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    bmp.close();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
-    return blob ?? file;
-  } catch {
-    return file;
-  }
-}
 
 export function ScreenshotReader({ enabled, onPick }: { enabled: boolean; onPick: (handle: string) => void }) {
   const [items, setItems] = useState<Item[]>([]);
@@ -68,7 +50,7 @@ export function ScreenshotReader({ enabled, onPick }: { enabled: boolean; onPick
     // One at a time keeps each upload small and the cost predictable.
     for (const b of batch) {
       try {
-        const blob = await shrink(b.file);
+        const blob = await shrinkImage(b.file, MAX_EDGE);
         const form = new FormData();
         form.set('file', blob, b.file.name);
         const r = await api<{ profile: Profile }>('/api/affiliates/screenshot', { form });
