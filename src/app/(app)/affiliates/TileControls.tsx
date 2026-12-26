@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/components/client-fetch';
 import { Icon } from '@/components/Icon';
 import { BlacklistDialog } from '@/components/BlacklistDialog';
-import { money, parseMoney } from '@/lib/format';
 import { TILE_DRAG_TYPE } from '@/components/drag';
 
 type Cap = '' | 'live' | 'video' | 'both';
@@ -49,43 +48,6 @@ export function CapabilitySelect({ id, handle, live, video }: { id: string; hand
         <option value="both">Live + video</option>
       </select>
       {state === 'error' ? <span className="small" style={{ color: 'var(--bad)' }} role="alert">Not saved</span> : null}
-    </span>
-  );
-}
-
-/** Talent fee or GMV in the list: type an amount, then press Enter or click away to save. */
-export function MoneyCell({ id, field, label, value }: { id: string; field: 'talentFee' | 'gmv'; label: string; value: number | null }) {
-  const router = useRouter();
-  const start = value == null ? '' : money(value);
-  const [text, setText] = useState(start);
-  const [state, setState] = useState<'' | 'saving' | 'bad' | 'error'>('');
-  async function commit() {
-    const n = parseMoney(text);
-    if (n === undefined) return setState('bad');
-    if (n === value) { setText(start); return setState(''); }
-    setState('saving');
-    try {
-      await api(`/api/affiliates/${id}`, { method: 'PATCH', body: { [field]: n } });
-      setText(n == null ? '' : money(n));
-      setState('');
-      router.refresh();
-    } catch { setState('error'); }
-  }
-  return (
-    <span style={{ display: 'inline-block' }}>
-      <input
-        className="input money-input"
-        inputMode="text"
-        aria-label={label}
-        aria-invalid={state === 'bad'}
-        placeholder="Add"
-        value={text}
-        disabled={state === 'saving'}
-        onChange={(e) => { setText(e.target.value); setState(''); }}
-        onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setText(start); setState(''); } }}
-      />
-      {state === 'bad' || state === 'error' ? <span className="xs" style={{ display: 'block', color: 'var(--bad)' }} role="alert">{state === 'bad' ? 'Not an amount' : 'Not saved'}</span> : null}
     </span>
   );
 }

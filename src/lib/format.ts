@@ -39,18 +39,6 @@ export function ago(d: Date | string | null | undefined, now = new Date()): stri
   return date(d);
 }
 
-/** Reads a typed amount: "1200", "$1,200", "S$1.5k", "2m". null when blank, undefined when it isn't an amount. */
-export function parseMoney(s: string): number | null | undefined {
-  const t = s.trim().toLowerCase().replace(/^(s\$|sgd|\$)\s*/, '').replace(/,/g, '');
-  if (!t) return null;
-  const m = t.match(/^(\d+(?:\.\d+)?)\s*([km]?)$/);
-  if (!m) return undefined;
-  const n = Math.round(parseFloat(m[1]) * (m[2] === 'k' ? 1e3 : m[2] === 'm' ? 1e6 : 1) * 100) / 100;
-  return n <= MAX_MONEY ? n : undefined;
-}
-export const MAX_MONEY = 1e9;
-export const money = (n: number | null | undefined) => (n == null ? DASH : `$${n.toLocaleString('en-SG', { maximumFractionDigits: 2 })}`);
-
 export function initials(name: string | null | undefined, handle: string): string {
   const src = (name && name.trim()) || handle;
   const parts = src.replace(/[._]/g, ' ').split(/\s+/).filter(Boolean);

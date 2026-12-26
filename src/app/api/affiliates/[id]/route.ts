@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { body, handle, json, requireUser, HttpError } from '@/lib/api';
-import { MAX_MONEY } from '@/lib/format';
 import { prisma } from '@/lib/db';
 import type { Prisma } from '@prisma/client';
 
@@ -10,8 +9,6 @@ const Patch = z.object({
   displayName: z.string().max(200).nullable().optional(),
   canLivestream: z.boolean().nullable().optional(),
   canVideo: z.boolean().nullable().optional(),
-  talentFee: z.number().min(0).max(MAX_MONEY).nullable().optional(),
-  gmv: z.number().min(0).max(MAX_MONEY).nullable().optional(),
   notes: z.string().max(20000).nullable().optional(),
   preferred: z.boolean().optional(),
 });

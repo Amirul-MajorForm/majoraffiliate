@@ -14,7 +14,7 @@ import { Icon } from '@/components/Icon';
 import { ApprovalPill, DataPill, StatusPill } from '@/components/Pill';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
-import { ago, compact, date, dateTime, pct, DASH, money } from '@/lib/format';
+import { ago, compact, date, dateTime, pct, DASH } from '@/lib/format';
 import { profileUrl } from '@/lib/tiktok';
 import { ProfileActions, BlacklistBox, EditProfile, AddWork, ContactsPanel, EngagementRowActions } from './ProfileClient';
 
@@ -131,8 +131,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <div title="Avg. engagement / followers"><div className="lbl">Eng. rate</div><div className="kpi">{pct(a.engagementRate)}</div><div className="xs muted">{a.engagementSample ? `Last ${a.engagementSample} videos` : 'Not enough data'}</div></div>
           <div><div className="lbl">Avg. views</div><div className="kpi">{compact(a.avgViews)}</div></div>
           <div><div className="lbl">Total likes</div><div className="kpi">{compact(a.likesTotal)}</div></div>
-          <div><div className="lbl">Talent fee</div><div className="kpi">{money(a.talentFee)}</div></div>
-          <div><div className="lbl">GMV</div><div className="kpi">{money(a.gmv)}</div></div>
           <div><div className="lbl">Client work</div><div className="kpi">{a.engagements.length}</div><div className="xs muted">{a.videos.length} tracked videos</div></div>
         </div>
 
@@ -225,7 +223,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
         {tab === 'notes' ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
-            <EditProfile id={a.id} displayName={a.displayName} canLivestream={a.canLivestream} canVideo={a.canVideo} talentFee={a.talentFee} gmv={a.gmv} notes={a.notes} manualFields={a.manualFields} />
+            <EditProfile id={a.id} displayName={a.displayName} canLivestream={a.canLivestream} canVideo={a.canVideo} notes={a.notes} manualFields={a.manualFields} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <BlacklistBox id={a.id} handle={a.handle} isBlacklisted={a.isBlacklisted} askName={user.id === OPEN_USER.id} />
               <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

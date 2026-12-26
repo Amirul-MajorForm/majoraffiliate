@@ -355,8 +355,6 @@ export async function mergeAffiliates(keepId: string, dropId: string) {
       data: {
         tiktokId: keep.tiktokId ?? drop.tiktokId,
         notes: [keep.notes, drop.notes].filter(Boolean).join('\n\n') || null,
-        talentFee: keep.talentFee ?? drop.talentFee,
-        gmv: keep.gmv ?? drop.gmv,
         canLivestream: keep.canLivestream ?? drop.canLivestream,
         canVideo: keep.canVideo ?? drop.canVideo,
         isBlacklisted: keep.isBlacklisted || drop.isBlacklisted,

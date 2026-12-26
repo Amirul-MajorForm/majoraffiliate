@@ -95,8 +95,6 @@ model Affiliate {
   engagementRate   Float? // percent; null when it cannot be computed
   engagementSample Int? // number of videos used
   avgViews         Float?
-  talentFee        Float? // what they charge; typed in by the team, never shown to clients
-  gmv              Float? // sales they bring in; typed in by the team, never shown to clients
   canLivestream    Boolean? // null = unknown; maintained by people
   canVideo         Boolean?
   notes            String?
@@ -131,8 +129,6 @@ model Affiliate {
 
   @@index([followers])
   @@index([engagementRate])
-  @@index([talentFee])
-  @@index([gmv])
   @@index([isBlacklisted])
   @@index([preferredAt])
   @@index([lastActivityAt])
