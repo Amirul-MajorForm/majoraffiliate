@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { proxy } from '@/proxy';
 import { checkAnswers, newField, parseFields, STARTER_FIELDS, type FieldKind, type FormField } from '@/lib/forms-shared';
 import { FORM_LIMITS } from '@/lib/forms';
+import { parseHandleInput, tidyHandleAnswer } from '@/lib/tiktok';
 import { mergeAffiliates } from '@/lib/affiliates';
 import { ctx, makeAffiliate, makeUser, req, resetDb } from './helpers';
 
@@ -28,6 +29,13 @@ async function setup(over: object = {}) {
   return { id: id as string, token: token as string, client };
 }
 beforeEach(async () => { await resetDb(); ({ cookie } = await makeUser('MEMBER')); });
+
+describe('messy usernames', () => {
+  const clean = (s: string) => { const p = parseHandleInput(tidyHandleAnswer(s)); return p.ok ? p.handle : null; };
+  it.each(['@Fx.One', '@ fx.one', '@@fx.one', 'fx.one.', '"fx.one"', '\u200bfx.one', 'TikTok: @fx.one', 'tiktok - fx.one', 'My handle is @fx.one', 'fx.one (main account)', 'https://www.tiktok.com/@fx.one?_t=abc&_r=1', 'Here: tiktok.com/@fx.one', 'https://www.tiktok.com/@fx.one/video/7000000000000000001'])('%s', (s) => expect(clean(s)).toBe('fx.one'));
+  it.each(['fx one', '@fx.one / @fx.two', 'IG: @fx.one', 'https://www.instagram.com/fx.one', 'instagram.com/fx.one', 'fx@example.com', ''])('does not guess: %s', (s) => expect(clean(s)).toBeNull());
+  it('leaves short links for the server to open', () => expect(tidyHandleAnswer('me: https://vt.tiktok.com/ZSabcde/')).toBe('https://vt.tiktok.com/ZSabcde/'));
+});
 
 describe('form questions', () => {
   it('needs a handle question, no repeats of linked questions, and options where they apply', () => {

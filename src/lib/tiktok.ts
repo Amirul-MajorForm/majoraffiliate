@@ -61,6 +61,25 @@ export function parseHandleInput(raw: string): HandleParse {
   return { ok: true, handle: h, fromUrl: false };
 }
 
+const OTHER_APP = /\b(ig|insta|instagram|fb|facebook|youtube|yt|snapchat|twitter|threads|xhs|lemon8)\b/i;
+
+/**
+ * Tidies what someone typed into a form's username question ("TikTok: @name", "name (main account)",
+ * "my page is https://www.tiktok.com/@name?_t=1") down to the handle or link. Only when it is clear which
+ * account they mean; otherwise the text comes back as typed, so the usual check asks them to fix it.
+ */
+export function tidyHandleAnswer(raw: string): string {
+  const s = raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').trim();
+  const links = splitLinks(s).filter((l) => toUrl(l) && isTikTokHost(toUrl(l)!.hostname));
+  if (links.length) return links.length === 1 ? links[0] : raw;
+  if (/https?:|\.com\//i.test(s) || OTHER_APP.test(s)) return raw;
+  const end = (h: string) => h.replace(/\.+$/, ''); // TikTok handles never end in a dot
+  const tagged = new Set([...s.matchAll(/(?:^|[\s:(,"'/])@+\s?([a-z0-9._]+)/gi)].map((m) => end(m[1]).toLowerCase()));
+  if (tagged.size) return tagged.size === 1 ? [...tagged][0] : raw;
+  const bare = s.replace(/^tik\s?tok\s*(user\s?name|handle|id)?\s*[:=-]\s*/i, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^["']+|["']+$/g, '');
+  return end(bare) || raw;
+}
+
 export type VideoLink =
   | { kind: 'video'; videoId: string; handle: string | null; url: string; canonicalUrl: string }
   | { kind: 'short'; url: string }

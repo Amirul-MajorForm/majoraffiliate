@@ -6,6 +6,7 @@ import { api } from '@/components/client-fetch';
 import { Avatar } from '@/components/Avatar';
 import { ClientAnswer, type ClientFields, type SendResult } from '@/components/ClientReview';
 import { compact, DASH } from '@/lib/format';
+import { profileUrl } from '@/lib/tiktok';
 import { whatsappLink } from '@/lib/whatsapp';
 import { EngagementRowActions } from '../affiliates/[id]/ProfileClient';
 import { Approval } from '../forms/FormActions';
@@ -70,7 +71,7 @@ export function ResponsesTable({ rows, columns, showPersonal, campaigns }: { row
           <thead>
             <tr>
               <th className="sticky-col"><span className="row" style={{ gap: 10 }}><input type="checkbox" aria-label="Select all" checked={all} onChange={() => setPicked(all ? [] : rows.map((r) => r.id))} />Creator</span></th>
-              <th>Sent</th><th>Our decision</th><th>Client</th><th>Client&apos;s answer</th><th>Progress</th><th>Form</th><th className="num">Followers</th>
+              <th>TikTok profile</th><th>Sent</th><th>Our decision</th><th>Client</th><th>Client&apos;s answer</th><th>Progress</th><th>Form</th><th className="num">Followers</th>
               {showPersonal ? <><th>Name</th><th>WhatsApp</th><th>Address</th></> : null}
               {columns.map((c) => <th key={c.key} title={c.label}>{c.label.length > 40 ? `${c.label.slice(0, 40)}…` : c.label}</th>)}
             </tr>
@@ -92,6 +93,7 @@ export function ResponsesTable({ rows, columns, showPersonal, campaigns }: { row
                       ) : `@${r.handle}`}
                     </span>
                   </td>
+                  <td><a href={profileUrl(r.handle)} target="_blank" rel="noopener noreferrer">{profileUrl(r.handle)}</a></td>
                   <td>{r.sent}</td>
                   <td>{r.approval ? <Approval responseId={r.id} value={r.approval} /> : DASH}</td>
                   <td>{r.client ? <Link href={`/clients/${r.client.id}`}>{r.client.name}</Link> : DASH}{r.campaign ? <Link href={`/campaigns/${r.campaign.id}`} className="xs muted" style={{ display: 'block' }}>{r.campaign.name}</Link> : null}</td>
@@ -103,7 +105,7 @@ export function ResponsesTable({ rows, columns, showPersonal, campaigns }: { row
                   {columns.map((c) => <td key={c.key} className="wrapcell" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.answers[c.key] || DASH}</td>)}
                 </tr>
               );
-            }) : <tr><td colSpan={8 + (showPersonal ? 3 : 0) + columns.length} className="muted">No responses match.</td></tr>}
+            }) : <tr><td colSpan={9 + (showPersonal ? 3 : 0) + columns.length} className="muted">No responses match.</td></tr>}
           </tbody>
         </table>
       </section>

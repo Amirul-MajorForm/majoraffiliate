@@ -8,7 +8,7 @@ import { createAffiliate } from './affiliates';
 import { parseOrResolve } from './resolve';
 import { checkLinks, saveLinks } from './videos';
 import { SIGNUP_CAMPAIGN } from './import';
-import { splitLinks } from './tiktok';
+import { splitLinks, tidyHandleAnswer } from './tiktok';
 import { checkAnswers, LIVE_OPTION, parseFields, PERSONAL, VIDEO_OPTION, type AnswerValue, type FieldKind, type FormField, type SavedAnswer } from './forms-shared';
 
 export const FORM_LIMITS = { perPersonPerHour: 20, perFormPerHour: 300, maxVideos: 10 };
@@ -81,7 +81,7 @@ export async function submitForm(form: Form, raw: Record<string, unknown>, ip: s
   const many = (k: FieldKind) => (Array.isArray(of(k)) ? (of(k) as string[]) : null);
 
   const handleField = fields.find((f) => f.kind === 'handle')!;
-  const who = await parseOrResolve(text('handle') ?? '');
+  const who = await parseOrResolve(tidyHandleAnswer(text('handle') ?? ''));
   if (!who.ok) return { ok: false, status: 400, error: 'Check the highlighted answers.', errors: { [handleField.id]: who.error } };
 
   const caps = many('capability');
