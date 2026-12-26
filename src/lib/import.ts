@@ -70,6 +70,7 @@ export function mapHeader(cells: string[]): Record<string, number> {
 
 const STATUS: Record<string, EngagementStatus> = {
   contacted: 'CONTACTED',
+  'arrange for delivery': 'ARRANGE_DELIVERY',
   'pending content': 'PENDING_CONTENT',
   delivered: 'PENDING_CONTENT', // sample delivered, waiting on the video
   'content posted': 'CONTENT_POSTED',
@@ -498,7 +499,7 @@ export async function applyPlan(batchId: string, userId: string): Promise<ApplyS
           } else {
             engagementId = existing.id;
             const data: Prisma.EngagementUpdateInput = {};
-            const order: EngagementStatus[] = ['SHORTLISTED', 'CONTACTED', 'PENDING_CONTENT', 'CONTENT_POSTED'];
+            const order: EngagementStatus[] = ['SHORTLISTED', 'CONTACTED', 'ARRANGE_DELIVERY', 'PENDING_CONTENT', 'CONTENT_POSTED'];
             if (r.status && r.status !== existing.status) {
               if (existing.manualFields.includes('status')) s.keptManualEdits++;
               else if (order.indexOf(r.status) > order.indexOf(existing.status)) data.status = r.status; // never move backwards

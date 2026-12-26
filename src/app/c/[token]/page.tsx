@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { VideoGrid } from '@/components/VideoGrid';
+import { PortalTalentList } from '@/components/PortalTalentList';
 import { Icon } from '@/components/Icon';
 import { BLOCK, Masked, maskText } from '@/components/mask';
 import { compact, dateTime, pct } from '@/lib/format';
@@ -21,8 +22,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * What a client sees from their read-only link: their campaigns, the videos creators made and the
- * public numbers on them. No sign-in, no team controls, no personal details.
+ * What a client sees from their link: creators to approve and follow, their campaigns, the videos
+ * creators made and the public numbers on them. No sign-in, no team controls, no personal details.
  */
 export default async function ClientView({ params, searchParams }: Props) {
   const { token } = await params;
@@ -45,6 +46,7 @@ export default async function ClientView({ params, searchParams }: Props) {
   // Masked here on the server, so the real names never reach the browser while hidden.
   const hide = (t: string | null | undefined) => (t && mask ? maskText(t, mask, BLOCK) : t ?? null);
   const videos = mask ? p.videos.map((v) => ({ ...v, caption: hide(v.caption), context: hide(v.context), authorHandle: hide(v.authorHandle) })) : p.videos;
+  const talent = mask ? p.talent.map((t) => ({ ...t, handle: hide(t.handle)!, campaign: hide(t.campaign)!, note: hide(t.note), profileUrl: '', avatar: null })) : p.talent;
   return (
     <div className="portal">
       <header className="portal-top">
@@ -73,6 +75,7 @@ export default async function ClientView({ params, searchParams }: Props) {
             ))}
           </div>
         ) : null}
+        {talent.length ? <PortalTalentList key={p.picked?.id ?? 'all'} items={talent} token={p.token} showCampaign={!p.picked} masked={!!mask} /> : null}
         <div className="tiles">
           <div className="tile"><div className="lbl">Videos</div><div className="kpi">{s.videos}</div><div className="xs muted">Live on TikTok</div></div>
           <div className="tile"><div className="lbl">Creators</div><div className="kpi">{s.creators}</div><div className="xs muted">Posted for you</div></div>

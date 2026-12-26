@@ -123,6 +123,7 @@ export async function submitForm(form: Form, raw: Record<string, unknown>, ip: s
 
     // Blacklisted creators are recorded but not put on a campaign: that needs a person and a reason.
     let campaignId: string | null = null;
+    let engagementId: string | null = null;
     let newVideoIds: string[] = [];
     if (!affiliate.isBlacklisted) {
       campaignId = form.campaignId;
@@ -132,17 +133,18 @@ export async function submitForm(form: Form, raw: Record<string, unknown>, ip: s
         campaignId = (await tx.campaign.upsert({ where, update: {}, create: where.clientId_name })).id;
       }
       if (campaignId) {
-        await tx.engagement.upsert({
+        const e = await tx.engagement.upsert({
           where: { campaignId_affiliateId: { campaignId, affiliateId: affiliate.id } },
           update: {},
           create: { campaignId, affiliateId: affiliate.id, status: 'SHORTLISTED', approval: recruitment.approval },
         });
+        engagementId = e.id;
       }
       if (usable) newVideoIds = (await saveLinks(checks, { affiliateId: affiliate.id, campaignId }, tx)).map((v) => v.id);
     }
 
     const r = await tx.formResponse.create({
-      data: { formId: form.id, affiliateId: affiliate.id, recruitmentId: recruitment.id, handle: who.handle, campaignId, answers: kept as unknown as Prisma.InputJsonValue, ipHash },
+      data: { formId: form.id, affiliateId: affiliate.id, recruitmentId: recruitment.id, handle: who.handle, campaignId, engagementId, answers: kept as unknown as Prisma.InputJsonValue, ipHash },
     });
     await tx.auditLog.create({ data: { action: 'form.submit', entity: 'form', entityId: form.id, detail: { responseId: r.id, affiliateId: affiliate.id, created } } });
     return { ok: true as const, responseId: r.id, newVideoIds };

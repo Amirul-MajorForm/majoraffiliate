@@ -7,7 +7,7 @@ import { ago, date } from '@/lib/format';
 
 type Share = { id: string; token: string; label: string | null; createdAt: string; revokedAt: string | null; lastViewedAt: string | null; viewCount: number };
 
-/** Read-only links a client opens to see their campaigns. Made and switched off by the team. */
+/** Links a client opens to see their campaigns and approve creators. Made and switched off by the team. */
 export function ClientShare({ clientId, clientName }: { clientId: string; clientName: string }) {
   const [open, setOpen] = useState(false);
   const [shares, setShares] = useState<Share[] | null>(null);
@@ -54,7 +54,7 @@ export function ClientShare({ clientId, clientName }: { clientId: string; client
       {open ? (
         <Dialog title={`Client view for ${clientName}`} onClose={() => setOpen(false)} width={620}>
           <p className="small muted" style={{ margin: 0 }}>
-            A read-only page for the client: campaign filters, totals, top creators and the videos. They see creators&apos; TikTok handles and public stats only. No names, WhatsApp numbers, addresses, notes or team controls.
+            A page for the client: campaign filters, totals, top creators and the videos. Creators you send to the client also show here with their progress, and anyone with this link can approve or decline them. Clients see TikTok handles and public stats only. No names, WhatsApp numbers, addresses or team notes.
           </p>
           {loginOff ? (
             <div className="notice warn small">

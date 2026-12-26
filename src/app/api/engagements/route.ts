@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db';
 const B = z.object({
   campaignId: z.string(),
   affiliateId: z.string(),
-  status: z.enum(['SHORTLISTED', 'CONTACTED', 'PENDING_CONTENT', 'CONTENT_POSTED', 'DECLINED', 'DROPPED']).optional(),
+  status: z.enum(['SHORTLISTED', 'CONTACTED', 'ARRANGE_DELIVERY', 'PENDING_CONTENT', 'CONTENT_POSTED', 'DECLINED', 'DROPPED']).optional(),
   notes: z.string().max(5000).nullable().optional(),
   productIds: z.array(z.string()).max(20).optional(),
   overrideReason: z.string().max(1000).optional(),

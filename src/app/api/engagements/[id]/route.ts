@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db';
 
 type Ctx = { params: Promise<{ id: string }> };
 const B = z.object({
-  status: z.enum(['SHORTLISTED', 'CONTACTED', 'PENDING_CONTENT', 'CONTENT_POSTED', 'DECLINED', 'DROPPED']).optional(),
+  status: z.enum(['SHORTLISTED', 'CONTACTED', 'ARRANGE_DELIVERY', 'PENDING_CONTENT', 'CONTENT_POSTED', 'DECLINED', 'DROPPED']).optional(),
   approval: z.enum(['APPROVED', 'NOT_APPROVED', 'PENDING']).nullable().optional(),
   notes: z.string().max(5000).nullable().optional(),
   dueAt: z.string().nullable().optional(),

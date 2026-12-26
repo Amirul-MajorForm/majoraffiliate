@@ -330,6 +330,11 @@ export async function mergeAffiliates(keepId: string, dropId: string) {
       const clash = await tx.engagement.findUnique({ where: { campaignId_affiliateId: { campaignId: e.campaignId, affiliateId: keepId } } });
       if (clash) {
         await tx.trackedVideo.updateMany({ where: { engagementId: e.id }, data: { engagementId: clash.id } });
+        await tx.formResponse.updateMany({ where: { engagementId: e.id }, data: { engagementId: clash.id } });
+        // Keep what the client was shown and said, unless the kept profile has its own.
+        if (e.clientSharedAt && !clash.clientSharedAt) {
+          await tx.engagement.update({ where: { id: clash.id }, data: { clientSharedAt: e.clientSharedAt, clientDecision: e.clientDecision, clientDecidedAt: e.clientDecidedAt, clientDecidedVia: e.clientDecidedVia, clientNote: e.clientNote } });
+        }
         await tx.engagement.delete({ where: { id: e.id } });
       } else {
         await tx.engagement.update({ where: { id: e.id }, data: { affiliateId: keepId } });

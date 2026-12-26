@@ -348,3 +348,11 @@ body.tile-dragging .sb-drop { outline: 1.5px dashed var(--sb-accent); outline-of
 .fb-preview { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; }
 .fb-q { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 1100px) { .fb-grid { grid-template-columns: minmax(0, 1fr); } .fb-preview { position: static; max-height: none; } }
+
+/* ---- Creators on the client's page ---- */
+.pt-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-tile); }
+.pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px; }
+.pt-row + .pt-row { border-top: 1px solid var(--border); }
+.pt-who { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.pt-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pt-note { display: flex; flex-wrap: wrap; gap: 8px; flex-basis: 100%; }

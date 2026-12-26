@@ -14,7 +14,7 @@ export const PATCH = handle<Ctx>(async (req, ctx) => {
   const manualFields = [...new Set([...r.recruitment.manualFields, 'approval'])];
   await prisma.$transaction([
     prisma.recruitmentRecord.update({ where: { id: r.recruitment.id }, data: { approval, manualFields } }),
-    ...(r.campaignId && r.affiliateId ? [prisma.engagement.updateMany({ where: { campaignId: r.campaignId, affiliateId: r.affiliateId }, data: { approval } })] : []),
+    ...(r.engagementId ? [prisma.engagement.updateMany({ where: { id: r.engagementId }, data: { approval } })] : []),
     prisma.auditLog.create({ data: { userId: user.id, action: 'form.approval', entity: 'affiliate', entityId: r.affiliateId, detail: { responseId: id, approval } } }),
   ]);
   return json({ ok: true });

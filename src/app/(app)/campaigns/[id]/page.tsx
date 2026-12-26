@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/Shell';
 import { Avatar } from '@/components/Avatar';
 import { avatarSrc } from '@/lib/avatar-src';
 import { Icon } from '@/components/Icon';
+import { ClientSend } from '@/components/ClientReview';
 import { ApprovalPill } from '@/components/Pill';
 import { VideoGrid, type VideoItem } from '@/components/VideoGrid';
 import { fileStatus } from '@/lib/video-file-status';
@@ -71,7 +72,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       <div className="page">
         <div className="tiles">
           <Link href={link({ status: '' })} className="tile" aria-pressed={!status} scroll={false}><div className="lbl">All creators</div><div className="kpi">{c.engagements.length}</div></Link>
-          {Object.entries(STATUS_LABEL).filter(([k]) => counts[k] || k === 'CONTENT_POSTED' || k === 'PENDING_CONTENT').map(([k, l]) => (
+          {Object.entries(STATUS_LABEL).filter(([k]) => counts[k] || k === 'CONTENT_POSTED' || k === 'PENDING_CONTENT' || k === 'ARRANGE_DELIVERY').map(([k, l]) => (
             <Link key={k} href={link({ status: status === k ? '' : k })} className="tile" aria-pressed={status === k} scroll={false}><div className="lbl">{l}</div><div className="kpi">{counts[k]}</div></Link>
           ))}
           <div className="tile"><div className="lbl">Video views</div><div className="kpi">{compact(totalViews)}</div><div className="xs muted">Where TikTok shared the count</div></div>
@@ -89,7 +90,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
 
         <section className="card table-wrap">
           <table className="t">
-            <thead><tr><th className="sticky-col">Creator</th><th className="num">Followers</th><th className="num">Eng. rate</th><th>Products</th><th>Approval</th><th className="num">Videos</th><th>Notes</th><th>Status</th></tr></thead>
+            <thead><tr><th className="sticky-col">Creator</th><th className="num">Followers</th><th className="num">Eng. rate</th><th>Products</th><th>Approval</th><th>Client</th><th className="num">Videos</th><th>Notes</th><th>Status</th></tr></thead>
             <tbody>
               {rows.length ? rows.map((e) => (
                 <tr key={e.id} className={e.affiliate.isBlacklisted ? 'row-bad' : undefined}>
@@ -103,6 +104,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                   <td className="num">{pct(e.affiliate.engagementRate)}</td>
                   <td className="wrapcell">{e.products.map((p) => p.product.name).join(', ') || DASH}</td>
                   <td>{e.approval ? <ApprovalPill approval={e.approval} /> : DASH}</td>
+                  <td><ClientSend id={e.id} e={{ clientSharedAt: e.clientSharedAt, clientDecision: e.clientDecision, clientNote: e.clientNote }} /></td>
                   <td className="num">
                     <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                       {e._count.videos}
@@ -110,9 +112,9 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                     </span>
                   </td>
                   <td className="wrapcell small" title={e.notes ?? undefined}>{e.notes ? (e.notes.length > 80 ? `${e.notes.slice(0, 80)}…` : e.notes) : DASH}</td>
-                  <td><EngagementRowActions id={e.id} status={e.status} /></td>
+                  <td><EngagementRowActions key={e.status} id={e.id} status={e.status} /></td>
                 </tr>
-              )) : <tr><td colSpan={8} className="muted">{c.engagements.length ? 'No creators match this filter.' : 'No creators on this campaign yet. Add one above.'}</td></tr>}
+              )) : <tr><td colSpan={9} className="muted">{c.engagements.length ? 'No creators match this filter.' : 'No creators on this campaign yet. Add one above.'}</td></tr>}
             </tbody>
           </table>
         </section>

@@ -1,10 +1,14 @@
 // The client-facing view: what a client sees when they open their read-only link (/c/<token>).
 // Only campaign names, creators' TikTok handles, videos and their public stats. Never names,
-// WhatsApp numbers, addresses, notes, statuses or anything else from the team side.
+// WhatsApp numbers, addresses, team notes or anything else from the team side. Creators the team
+// has sent to the client also show their progress and the client's own answer.
 import { randomBytes } from 'node:crypto';
 import type { VideoItem } from '@/components/VideoGrid';
 import { prisma } from './db';
 import { coverSrc } from './covers';
+import { avatarSrc } from './avatar-src';
+import { profileUrl } from './tiktok';
+import type { PortalTalent } from './client-review';
 
 export const DEMO_TOKEN = 'demo';
 
@@ -22,6 +26,8 @@ export type Portal = {
   videos: VideoItem[];
   stats: PortalStats;
   creators: PortalCreator[];
+  /** Creators the team sent for approval and tracking. */
+  talent: PortalTalent[];
   updatedAt: string | null;
 };
 
@@ -45,6 +51,16 @@ export async function shareCanSee(token: string | null | undefined, videoId: str
   const v = await prisma.trackedVideo.findUnique({ where: { id: videoId }, select: { state: true, campaign: { select: { clientId: true } } } });
   return !!v && v.state === 'OK' && !!v.campaign && shareClientIds(s).includes(v.campaign.clientId);
 }
+
+/** Can someone holding this link see this creator's photo? Only creators sent to that client. */
+export async function shareCanSeeCreator(token: string | null | undefined, affiliateId: string): Promise<boolean> {
+  const s = await shareFromToken(token);
+  if (!s?.clientId) return false;
+  return !!(await prisma.engagement.findFirst({ where: { affiliateId, ...sentTo(s.clientId) }, select: { id: true } }));
+}
+
+/** Creators a client can see on their link. Blacklisted creators drop off it. */
+export const sentTo = (clientId: string) => ({ clientSharedAt: { not: null }, campaign: { clientId }, affiliate: { isBlacklisted: false } });
 
 type StatRow = { handle: string | null; views: number | null; likes: number | null; comments: number | null; shares: number | null };
 
@@ -89,8 +105,17 @@ export async function portalForShare(token: string, campaignId?: string): Promis
   });
   const count = new Map<string, number>();
   for (const v of all) count.set(v.campaignId!, (count.get(v.campaignId!) ?? 0) + 1);
+  // Demo links show several real clients under a made-up name, so nobody's approvals appear there.
+  const sent = share.clientId
+    ? await prisma.engagement.findMany({
+        where: sentTo(share.clientId),
+        orderBy: [{ clientSharedAt: 'desc' }, { id: 'asc' }],
+        include: { affiliate: { select: { id: true, handle: true, avatarUrl: true, followers: true, engagementRate: true, canLivestream: true, canVideo: true } }, campaign: { select: { name: true } }, _count: { select: { videos: { where: { state: 'OK' } } } } },
+      })
+    : [];
+  const withTalent = new Set(sent.map((e) => e.campaignId));
   // Campaigns with nothing to show yet stay out of the client's view.
-  const campaigns = client.campaigns.filter((k) => count.has(k.id)).map((k) => ({ id: k.id, name: k.name, videos: count.get(k.id)! }));
+  const campaigns = client.campaigns.filter((k) => count.has(k.id) || withTalent.has(k.id)).map((k) => ({ id: k.id, name: k.name, videos: count.get(k.id) ?? 0 }));
   const picked = campaigns.find((k) => k.id === campaignId) ?? null;
   const shown = picked ? all.filter((v) => v.campaignId === picked.id) : all;
   const q = `?s=${encodeURIComponent(token)}`;
@@ -105,10 +130,19 @@ export async function portalForShare(token: string, campaignId?: string): Promis
       authorHandle: handle, file: v.fileKey ? 'saved' : null,
     };
   });
+  const talent: PortalTalent[] = sent.filter((e) => !picked || e.campaignId === picked.id).map((e) => {
+    const src = avatarSrc(e.affiliate);
+    return {
+      id: e.id, handle: e.affiliate.handle, profileUrl: profileUrl(e.affiliate.handle), avatar: src && `${src}&s=${encodeURIComponent(token)}`,
+      followers: e.affiliate.followers == null ? null : Number(e.affiliate.followers), engagementRate: e.affiliate.engagementRate == null ? null : Number(e.affiliate.engagementRate),
+      canLivestream: e.affiliate.canLivestream, canVideo: e.affiliate.canVideo, campaign: e.campaign.name,
+      status: e.status, decision: e.clientDecision, note: e.clientNote, videos: e._count.videos,
+    };
+  });
   const { stats, creators } = summarise(shown.map((v) => ({ handle: v.affiliate?.handle ?? v.authorHandle, views: v.views == null ? null : Number(v.views), likes: v.likes, comments: v.comments, shares: v.shares })));
   const updated = shown.reduce<Date | null>((m, v) => (v.metricsAt && (!m || v.metricsAt > m) ? v.metricsAt : m), null);
   await prisma.clientShare.update({ where: { id: share.id }, data: { viewCount: { increment: 1 }, lastViewedAt: new Date() } });
-  return { token, demo: false, clientName: client.name, brandNames: clients.map((c) => c.name), campaigns, picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators, updatedAt: updated?.toISOString() ?? null };
+  return { token, demo: false, clientName: client.name, brandNames: clients.map((c) => c.name), campaigns, picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators, talent, updatedAt: updated?.toISOString() ?? null };
 }
 
 // ---- Demo ----
@@ -195,7 +229,7 @@ export function demoPortal(campaignId?: string): Portal {
   return {
     token: DEMO_TOKEN, demo: true, clientName: 'Luma Skin (sample brand)', brandNames: ['Luma Skin'],
     campaigns: DEMO_CAMPAIGNS.map((k) => ({ id: k.id, name: k.name, videos: k.count })),
-    picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators,
+    picked: picked && { id: picked.id, name: picked.name }, total: all.length, videos, stats, creators, talent: [],
     updatedAt: new Date(Date.now() - 2 * 3600e3).toISOString(),
   };
 }

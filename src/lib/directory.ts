@@ -21,7 +21,7 @@ export type Filters = {
   take: number;
 };
 
-const STATUSES = ['SHORTLISTED', 'CONTACTED', 'PENDING_CONTENT', 'CONTENT_POSTED', 'DECLINED', 'DROPPED'];
+const STATUSES = ['SHORTLISTED', 'CONTACTED', 'ARRANGE_DELIVERY', 'PENDING_CONTENT', 'CONTENT_POSTED', 'DECLINED', 'DROPPED'];
 const APPROVALS = ['APPROVED', 'NOT_APPROVED', 'PENDING'];
 
 type SP = Record<string, string | string[] | undefined> | URLSearchParams;

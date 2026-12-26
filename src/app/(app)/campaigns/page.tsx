@@ -44,7 +44,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <tbody>
               {campaigns.length ? campaigns.map((k) => {
                 const posted = k.engagements.filter((e) => e.status === 'CONTENT_POSTED').length;
-                const pending = k.engagements.filter((e) => e.status === 'PENDING_CONTENT' || e.status === 'CONTACTED').length;
+                const pending = k.engagements.filter((e) => e.status === 'PENDING_CONTENT' || e.status === 'ARRANGE_DELIVERY' || e.status === 'CONTACTED').length;
                 return (
                   <tr key={k.id}>
                     <td><Link href={`/campaigns/${k.id}`} style={{ fontWeight: 600 }}>{k.name}</Link></td>

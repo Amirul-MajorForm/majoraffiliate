@@ -290,6 +290,7 @@ model CampaignProduct {
 enum EngagementStatus {
   SHORTLISTED
   CONTACTED
+  ARRANGE_DELIVERY
   PENDING_CONTENT
   CONTENT_POSTED
   DECLINED
@@ -316,12 +317,18 @@ model Engagement {
   postedAt                DateTime?
   dueAt                   DateTime?
   manualFields            String[]            @default([])
+  clientSharedAt          DateTime? // set while the client can see this creator on their link
+  clientDecision          Approval? // the client's own answer; `approval` is the team's
+  clientDecidedAt         DateTime?
+  clientDecidedVia        String? // label of the client link that was used
+  clientNote              String?
   blacklistOverrideReason String? // filled when someone attaches a blacklisted creator anyway
   createdById             String?
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
   products                EngagementProduct[]
   videos                  TrackedVideo[]
+  formResponses           FormResponse[]
 
   @@unique([campaignId, affiliateId])
   @@index([status])
@@ -524,6 +531,8 @@ model FormResponse {
   recruitment   RecruitmentRecord? @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
   handle        String
   campaignId    String? // the campaign the creator was added to, if any
+  engagementId  String?
+  engagement    Engagement?        @relation(fields: [engagementId], references: [id], onDelete: SetNull)
   answers       Json // { id, label, value }[] as asked at the time
   ipHash        String? // for limiting repeat submissions; never the address itself
   createdAt     DateTime           @default(now())

@@ -17,7 +17,7 @@ export default async function FormsPage() {
   });
   return (
     <>
-      <PageHeader title="Forms" sub="Share a link, and the answers go straight into the app"><Link className="btn pri" href="/forms/new"><Icon name="plus" size={14} />New form</Link></PageHeader>
+      <PageHeader title="Forms" sub="Share a link, and the answers go straight into the app"><Link className="btn" href="/responses">See all responses</Link><Link className="btn pri" href="/forms/new"><Icon name="plus" size={14} />New form</Link></PageHeader>
       <div className="page">
         <section className="card table-wrap">
           <table className="t">

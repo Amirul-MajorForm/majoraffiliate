@@ -26,6 +26,7 @@ export function Shell({ user, counts, open: openAccess = false, children }: { us
     { href: '/preferred', label: 'Preferred', icon: 'star', count: counts.preferred },
     { href: '/add', label: 'Add affiliate or videos', icon: 'plus' },
     { href: '/forms', label: 'Forms', icon: 'form' },
+    { href: '/responses', label: 'Responses', icon: 'list' },
     { href: '/clients', label: 'Clients', icon: 'briefcase' },
     { href: '/campaigns', label: 'Campaigns', icon: 'flag' },
     { href: '/blacklist', label: 'Blacklist', icon: 'ban', count: counts.blacklist },

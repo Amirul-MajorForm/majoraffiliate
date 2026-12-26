@@ -48,6 +48,7 @@ export function initials(name: string | null | undefined, handle: string): strin
 export const STATUS_LABEL: Record<string, string> = {
   SHORTLISTED: 'Shortlisted',
   CONTACTED: 'Contacted',
+  ARRANGE_DELIVERY: 'Arrange for delivery',
   PENDING_CONTENT: 'Pending content',
   CONTENT_POSTED: 'Content posted',
   DECLINED: 'Declined',
@@ -67,6 +68,7 @@ export function statusTone(s: string): string {
     case 'PENDING_CONTENT':
       return 'warn';
     case 'CONTACTED':
+    case 'ARRANGE_DELIVERY':
       return 'info';
     case 'DECLINED':
     case 'DROPPED':
